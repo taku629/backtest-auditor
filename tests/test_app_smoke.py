@@ -15,15 +15,18 @@ def test_app_mock_run(monkeypatch):
     monkeypatch.setenv("NEBIUS_API_KEY", "test-key-never-used")
     monkeypatch.setenv("DEFAULT_LIVE", "1")
     monkeypatch.delenv("BACKTEST_ENABLE_LIVE_UI", raising=False)
+    monkeypatch.delenv("BACKTEST_ENABLE_USER_CODE", raising=False)
     at = AppTest.from_file(APP, default_timeout=180)
     at.run()
     assert not at.exception
     assert any("Mock · No external AI calls" in x.value for x in at.info)
     backend = next(r for r in at.radio if r.label == "LLM backend")
     assert backend.options == ["Mock (offline, reproducible)"]
-    assert any("Use a built-in sample draft" in r.options for r in at.radio)
+    draft = next(r for r in at.radio if r.label == "First draft")
+    assert draft.options == ["Use a built-in sample draft"]
+    assert not any(t.key == "user_code" for t in at.text_area)
+    assert not at.get("file_uploader")  # the default synthetic route exposes no executable upload
     [s for s in at.slider if s.label.startswith("Demo pacing")][0].set_value(0.0)
-    [r for r in at.radio if "Audit my own strategy code" in r.options][0].set_value("Audit my own strategy code")
     at.run()
     [b for b in at.button if b.label == "Run audit loop"][0].click()
     at.run()
@@ -50,6 +53,7 @@ def test_app_real_universe(monkeypatch):
 
 def test_app_adapted_backtrader(monkeypatch):
     """Pasted backtrader code is detected, adapted, audited and quick-fixed in the UI."""
+    monkeypatch.setenv("BACKTEST_ENABLE_USER_CODE", "1")
     monkeypatch.setenv("USE_MOCK", "1")
     monkeypatch.delenv("NEBIUS_API_KEY", raising=False)
     at = AppTest.from_file(APP, default_timeout=180)
@@ -72,6 +76,7 @@ def test_app_notebook_cell_refs(monkeypatch):
     import sys
     sys.path.insert(0, str(Path(APP).parent))
     from notebook import extract_strategy
+    monkeypatch.setenv("BACKTEST_ENABLE_USER_CODE", "1")
     monkeypatch.setenv("USE_MOCK", "1")
     monkeypatch.delenv("NEBIUS_API_KEY", raising=False)
     nb = extract_strategy((Path(APP).parent / "examples" / "leaky_research.ipynb").read_bytes(), "leaky_research.ipynb")

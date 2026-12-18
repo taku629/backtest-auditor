@@ -285,6 +285,7 @@ def render_pbo(tests: list[dict], key: str):
 
 # ----------------------------------------------------------------------------- sidebar
 cfg = load_config()
+private_code_enabled = os.environ.get("BACKTEST_ENABLE_USER_CODE") == "1"
 with st.sidebar:
     st.header("Settings")
     live_opt_in = os.environ.get("BACKTEST_ENABLE_LIVE_UI") == "1"
@@ -346,13 +347,15 @@ if live:
     st.info("**Live · Nebius Token Factory.** Audit a strategy can call the configured external AI models. "
             "The deterministic tests still decide the verdict.")
 else:
-    st.info("**Mock · No external AI calls.** Uses a built-in strategy draft or supplied code. "
+    input_description = ("Uses a built-in strategy draft or supplied code." if private_code_enabled
+                         else "Runs a built-in strategy draft; custom code is disabled.")
+    st.info(f"**Mock · No external AI calls.** {input_description} "
             "The tests, fixes and results are computed during this run.")
 st.markdown('<p class="hero-sub"><b>Audit the code, not just the equity curve.</b> '
             'Find signs of future-data leakage and survivorship bias, and keep the evidence for review.</p>',
             unsafe_allow_html=True)
 st.markdown("""<div class="steps">
-<div class="step"><b>1 · Draft</b><span>Start with a strategy draft or paste your own <code>generate_signals(data)</code>.</span></div>
+<div class="step"><b>1 · Draft</b><span>Start with a built-in strategy example. Private instances can enable more input options.</span></div>
 <div class="step"><b>2 · Test</b><span>Run and compare the strategy on original and perturbed data; inspect the code too.</span></div>
 <div class="step"><b>3 · Diagnose</b><span>See the failing tests and, when detected, the line where the leak enters.</span></div>
 <div class="step"><b>4 · Repair</b><span>Try a deterministic patch first. Re-run the tests to check whether it fixes the issue.</span></div>
@@ -389,11 +392,14 @@ with tab_audit:
     with c_in:
         hyp = st.text_area("Trading hypothesis (natural language)", key="hyp", height=80)
     draft_label = "Nemotron writes it from the hypothesis" if live else "Use a built-in sample draft"
-    origin = st.radio("First draft", [draft_label, "Audit my own strategy code"],
-                      horizontal=True, help="Paste a generate_signals(data) function from your notebook. "
-                                            "Iteration 1 uses that supplied code.")
+    draft_options = [draft_label]
+    if private_code_enabled:
+        draft_options.append("Audit my own strategy code")
+    origin = st.radio("First draft", draft_options, horizontal=True, disabled=not private_code_enabled,
+                      help=("Paste a generate_signals(data) function from your notebook." if private_code_enabled
+                            else "This instance does not execute user-supplied Python or notebooks."))
     user_code = None
-    if origin.startswith("Audit"):
+    if private_code_enabled and origin == "Audit my own strategy code":
         from agents.mock_strategies import LEAKY
         if "user_code" not in st.session_state:
             st.session_state["user_code"] = LEAKY["momentum"]

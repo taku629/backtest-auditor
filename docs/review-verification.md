@@ -10,7 +10,7 @@
 
 ```bash
 python -m pip install -r requirements.txt
-USE_MOCK=1 BACKTEST_ENABLE_LIVE_UI=0 python -m pytest -q
+USE_MOCK=1 BACKTEST_ENABLE_LIVE_UI=0 BACKTEST_ENABLE_USER_CODE=0 python -m pytest -q
 python -m bench.run_bench --no-llm --no-write
 python cli.py --report audit-mock.md
 ```

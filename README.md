@@ -147,12 +147,15 @@ python audit_cli.py examples/leaky_momentum.py --fix --no-llm --report audit.htm
 ```
 
 Environment variables: `NEBIUS_API_KEY`, `USE_MOCK`, `NEBIUS_BASE_URL`, `CODER_MODEL`, `AUDITOR_MODEL`, `SUMMARIZER_MODEL`, `BACKTEST_ENABLE_LIVE_UI` (private opt-in only),
+`BACKTEST_ENABLE_USER_CODE` (private opt-in for pasting Python / uploading scripts and notebooks),
 `MAX_LIVE_RUNS_PER_SESSION` (per-session limit, default 5; not a spending cap).
 
 ### Deploy on Render
 
 `render.yaml` plus `Dockerfile` (Python 3.11-slim). The blueprint explicitly sets
-`BACKTEST_ENABLE_LIVE_UI=0`; keep the public demonstration in Mock mode without provider credentials.
+`BACKTEST_ENABLE_LIVE_UI=0` and `BACKTEST_ENABLE_USER_CODE=0`; the public demonstration executes only bundled
+Mock strategies, with no provider credentials. Use the CLI or set `BACKTEST_ENABLE_USER_CODE=1` on a private
+instance to audit your own trusted code. These flags are not a substitute for an isolation boundary.
 Only enable Live on a private instance with a provider key and independent budget controls.
 The CLI's explicit `--live` path is unchanged.
 

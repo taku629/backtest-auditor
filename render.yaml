@@ -9,6 +9,8 @@ services:
     envVars:
       - key: BACKTEST_ENABLE_LIVE_UI
         value: "0"           # Public demo stays in Mock even if a key exists in the environment.
+      - key: BACKTEST_ENABLE_USER_CODE
+        value: "0"           # Only bundled code is executed by the public Mock demo.
       - key: MAX_LIVE_RUNS_PER_SESSION
         value: "5"
       - key: CODER_MODEL
