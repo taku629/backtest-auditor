@@ -171,14 +171,10 @@ class MockLLM:
         if len(its) > 1:
             out.append(f"- After {len(its)} iterations the strategy is {status}: Sharpe {lm.get('sharpe', 0):.2f}, "
                        f"CAGR {lm.get('cagr', 0):.0%}, max drawdown {lm.get('max_drawdown', 0):.0%}.")
-            fs, ls_ = fm.get("sharpe", 0.0), lm.get("sharpe", 0.0)
-            if fs > 0 and ls_ <= 0:
-                out.append("- All of the first draft's edge was an artefact: the honest version does not make money.")
-            elif fs > 0:
-                out.append(f"- {min(1.0, max(0.0, 1 - ls_ / fs)):.0%} of the first draft's Sharpe came from "
-                           f"look-ahead / survivorship artefacts.")
-        out.append("- Every verdict comes from deterministic tests (future-data perturbation, survivorship "
-                   "counterfactual, execution delay, AST scan); the LLM only explained and fixed.")
+            out.append("- Before/after metrics compare two implementations. They do not isolate the causal "
+                       "impact of any one change or establish future profitability.")
+        out.append("- The verdict comes from deterministic tests, not a model. Mock mode uses a scripted "
+                   "draft and makes no external model calls.")
         if soft:
             out.append(f"- Remaining non-blocking caveats: {', '.join(soft)}. Results are on synthetic data.")
         return "\n".join(out)

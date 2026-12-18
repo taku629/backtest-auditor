@@ -25,7 +25,7 @@ def main(argv=None) -> int:
         t = e["type"]
         if t == "coder_done":
             who = ("user code" if e.get("user_code") else "Quick fix, no LLM" if e.get("quick_fix")
-                   else (e.get("call") or {}).get("model", "?"))
+                   else (e.get("call") or {}).get("model", "?") if a.live else "mock replay (scripted draft)")
             print(f"[{e['iteration'] + 1}] coder  ({who}) -> {len(e['code'].splitlines())} lines")
         elif t == "tests_done":
             fails = [f"{x['name']}({x['severity']})" for x in e["tests"] if not x["passed"]]

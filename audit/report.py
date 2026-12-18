@@ -404,6 +404,8 @@ def _section_html(sec: dict, k: int, n: int) -> str:
     if clean and n_warn:
         verdict += f" · {n_warn} warning(s)"
     out = [f"<h2>{k}. {_e(sec.get('name'))}</h2>" if n > 1 else f"<h2>{_e(sec.get('name'))}</h2>"]
+    if sec.get("mock"):
+        out.append('<p class="meta"><b>Offline mock:</b> scripted draft, real audit execution, no external API calls.</p>')
     if sec.get("hypothesis"):
         out.append(f"<p><b>Hypothesis:</b> {_e(sec['hypothesis'])}</p>")
     out.append(f'<div class="verdict {"v-clean" if clean else "v-bad"}">{_e(verdict)}</div>')
@@ -459,7 +461,7 @@ def _section_html(sec: dict, k: int, n: int) -> str:
                    f"<td><b>${tot:.4f}</b></td></tr></table>")
         if sec.get("mock"):
             out.append('<p class="muted">Mock run: model IDs show the configured routing; token counts are '
-                       "estimates; no API was called.</p>")
+                       "simulated estimates, not incurred charges; no API was called.</p>")
     else:
         out.append('<p class="muted">No LLM calls: deterministic audit only ($0).</p>')
     return "\n".join(out)
@@ -496,6 +498,8 @@ def _section_md(sec: dict, k: int, n: int) -> list[str]:
     tests = sec.get("tests") or []
     n_block = sum(1 for t in tests if t.get("blocking"))
     out = [f"## {f'{k}. ' if n > 1 else ''}{sec.get('name')}", ""]
+    if sec.get("mock"):
+        out += ["**Offline mock:** scripted draft, real audit execution, no external API calls.", ""]
     if sec.get("hypothesis"):
         out += [f"**Hypothesis:** {sec['hypothesis']}", ""]
     out += [("**Verdict: ✅ CLEAN** (no critical or high-severity test fails; honest, not necessarily profitable)"
@@ -554,7 +558,7 @@ def _section_md(sec: dict, k: int, n: int) -> list[str]:
                        f"${c['cost_usd']:.4f} |")
         out.append(f"| **Total** | | | | **${sum(c['cost_usd'] for c in calls):.4f}** |")
         if sec.get("mock"):
-            out.append("\n_Mock run: token counts are estimates; no API was called._")
+            out.append("\n_Mock run: token and cost figures are simulated estimates, not incurred charges; no API was called._")
     else:
         out.append("No LLM calls: deterministic audit only ($0).")
     out.append("")

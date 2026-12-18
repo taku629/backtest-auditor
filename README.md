@@ -1,5 +1,7 @@
 # Backtest Auditor
 
+[日本語ガイド](README.ja.md) · [Recorded offline audit](docs/demo-audit-mock.md) · [Interactive Mock demo](https://backtest-auditor.onrender.com/)
+
 **LLM agents write the trading strategy. Deterministic tests decide whether it is honest.**
 
 Type a trading idea in plain English ("buy stocks whose 20-day momentum is in the top decile, rebalance weekly").
