@@ -12,10 +12,16 @@ APP = str(Path(__file__).resolve().parents[1] / "app.py")
 
 def test_app_mock_run(monkeypatch):
     monkeypatch.setenv("USE_MOCK", "1")
-    monkeypatch.delenv("NEBIUS_API_KEY", raising=False)
+    monkeypatch.setenv("NEBIUS_API_KEY", "test-key-never-used")
+    monkeypatch.setenv("DEFAULT_LIVE", "1")
+    monkeypatch.delenv("BACKTEST_ENABLE_LIVE_UI", raising=False)
     at = AppTest.from_file(APP, default_timeout=180)
     at.run()
     assert not at.exception
+    assert any("Mock · No external AI calls" in x.value for x in at.info)
+    backend = next(r for r in at.radio if r.label == "LLM backend")
+    assert backend.options == ["Mock (offline, reproducible)"]
+    assert any("Use a built-in sample draft" in r.options for r in at.radio)
     [s for s in at.slider if s.label.startswith("Demo pacing")][0].set_value(0.0)
     [r for r in at.radio if "Audit my own strategy code" in r.options][0].set_value("Audit my own strategy code")
     at.run()

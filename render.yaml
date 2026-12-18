@@ -7,8 +7,8 @@ services:
     healthCheckPath: /_stcore/health
     autoDeploy: false
     envVars:
-      - key: NEBIUS_API_KEY
-        sync: false          # set in the Render dashboard; without it the app runs in Mock mode
+      - key: BACKTEST_ENABLE_LIVE_UI
+        value: "0"           # Public demo stays in Mock even if a key exists in the environment.
       - key: MAX_LIVE_RUNS_PER_SESSION
         value: "5"
       - key: CODER_MODEL

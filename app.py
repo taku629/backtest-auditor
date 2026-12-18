@@ -1,7 +1,7 @@
 """Backtest Auditor - Streamlit UI.
 
 Run offline:  USE_MOCK=1 streamlit run app.py
-Run live:     NEBIUS_API_KEY=... streamlit run app.py
+Run live on a private instance: BACKTEST_ENABLE_LIVE_UI=1 NEBIUS_API_KEY=... streamlit run app.py
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from agents.config import load_config, use_mock
+from agents.config import load_config
 from agents.llm import make_llm
 from agents.loop import RunTrace, run_audit_loop
 from audit.mdsafe import escape_dollars
@@ -287,19 +287,21 @@ def render_pbo(tests: list[dict], key: str):
 cfg = load_config()
 with st.sidebar:
     st.header("Settings")
-    has_key = bool(os.environ.get("NEBIUS_API_KEY"))
-    default_mock = use_mock()
-    mode = st.radio("LLM backend", ["Mock (offline, reproducible)", "Nebius Token Factory (live)"],
-                    index=1 if (has_key and os.environ.get("DEFAULT_LIVE") == "1") else 0,
-                    help="Live mode needs NEBIUS_API_KEY in the environment.")
-    live = mode.startswith("Nebius")
-    if live and not has_key:
-        st.error("NEBIUS_API_KEY is not set - falling back to Mock.")
-        live = False
+    live_opt_in = os.environ.get("BACKTEST_ENABLE_LIVE_UI") == "1"
+    live_available = live_opt_in and bool(os.environ.get("NEBIUS_API_KEY"))
+    modes = ["Mock (offline, reproducible)"]
+    if live_available:
+        modes.append("Nebius Token Factory (live)")
+    mode = st.radio("LLM backend", modes,
+                    index=1 if (live_available and os.environ.get("DEFAULT_LIVE") == "1") else 0,
+                    disabled=not live_available)
+    if not live_available:
+        st.caption("Live is not enabled on this instance. Use Mock to try the demo without an API key.")
+    live = live_available and mode.startswith("Nebius")
     live_cap = int(os.environ.get("MAX_LIVE_RUNS_PER_SESSION", "5"))
     live_used = st.session_state.get("live_runs", 0)
     if live:
-        st.caption(f"Live runs this session: {live_used}/{live_cap} (public demo budget)")
+        st.caption(f"Live runs this session: {live_used}/{live_cap} (session limit; not a spending cap)")
         if live_used >= live_cap:
             st.warning("Live budget for this session is used up - switch to Mock or run locally with your own key.")
             live = False
@@ -340,14 +342,20 @@ with st.sidebar:
 
 # ----------------------------------------------------------------------------- header
 st.title("Backtest Auditor")
-st.markdown('<p class="hero-sub">LLM agents write the strategy. <b>Deterministic tests decide if it is honest.</b> '
-            'Nemotron on Nebius Token Factory codes and explains; perturbation, survivorship and '
-            'overfitting tests prove look-ahead bias with numbers.</p>', unsafe_allow_html=True)
+if live:
+    st.info("**Live · Nebius Token Factory.** Audit a strategy can call the configured external AI models. "
+            "The deterministic tests still decide the verdict.")
+else:
+    st.info("**Mock · No external AI calls.** Uses a built-in strategy draft or supplied code. "
+            "The tests, fixes and results are computed during this run.")
+st.markdown('<p class="hero-sub"><b>Audit the code, not just the equity curve.</b> '
+            'Find signs of future-data leakage and survivorship bias, and keep the evidence for review.</p>',
+            unsafe_allow_html=True)
 st.markdown("""<div class="steps">
-<div class="step"><b>1 · Write</b><span>Nemotron 3 Super turns your idea into <code>generate_signals(data)</code>, or you paste your own.</span></div>
-<div class="step"><b>2 · Attack</b><span>Sandboxed run, then the future is scrambled, dead stocks revived, execution delayed, code scanned.</span></div>
-<div class="step"><b>3 · Diagnose</b><span>Nemotron 3 Ultra reads the failing evidence and pins each bug to a line.</span></div>
-<div class="step"><b>4 · Repair</b><span>⚡ Quick fix patches the leak line with no LLM when a rule fits; otherwise Nemotron rewrites. Loop until no critical/high test fails.</span></div>
+<div class="step"><b>1 · Draft</b><span>Start with a strategy draft or paste your own <code>generate_signals(data)</code>.</span></div>
+<div class="step"><b>2 · Test</b><span>Run and compare the strategy on original and perturbed data; inspect the code too.</span></div>
+<div class="step"><b>3 · Diagnose</b><span>See the failing tests and, when detected, the line where the leak enters.</span></div>
+<div class="step"><b>4 · Repair</b><span>Try a deterministic patch first. Re-run the tests to check whether it fixes the issue.</span></div>
 </div>""", unsafe_allow_html=True)
 
 DATA_FOR_CHARTS = data
@@ -380,9 +388,10 @@ with tab_audit:
             st.session_state["hyp"] = PRESETS[preset]
     with c_in:
         hyp = st.text_area("Trading hypothesis (natural language)", key="hyp", height=80)
-    origin = st.radio("First draft", ["Nemotron writes it from the hypothesis", "Audit my own strategy code"],
+    draft_label = "Nemotron writes it from the hypothesis" if live else "Use a built-in sample draft"
+    origin = st.radio("First draft", [draft_label, "Audit my own strategy code"],
                       horizontal=True, help="Paste a generate_signals(data) function from your notebook. "
-                                            "Iteration 1 runs it unchanged; Nemotron only repairs it.")
+                                            "Iteration 1 uses that supplied code.")
     user_code = None
     if origin.startswith("Audit"):
         from agents.mock_strategies import LEAKY
@@ -566,7 +575,7 @@ def render_results(trace: dict, data: dict):
     status = trace["final_status"]
     if status == "clean":
         st.success(f"Clean after {len(its)} iteration(s): no critical or high-severity test fails. "
-                   "Clean means honest, not necessarily profitable.")
+                   "This is not a guarantee of correctness or profitability.")
     else:
         st.error(f"Not clean after {len(its)} iteration(s) ({status}). Do not trust these results.")
 
@@ -647,7 +656,7 @@ def render_results(trace: dict, data: dict):
         calls = pd.DataFrame(trace["calls"])
         if not calls.empty:
             if trace.get("mock"):
-                st.caption("Mock run: model IDs show the configured routing; token counts are estimates (chars/4).")
+                st.caption("Mock run: configured model labels and simulated token/cost estimates; no charges incurred.")
             show = calls[["iteration", "step", "role", "model", "prompt_tokens", "completion_tokens", "latency_s", "cost_usd"]].copy()
             show["iteration"] = show["iteration"].map(lambda x: "-" if pd.isna(x) else str(int(x) + 1))
             st.dataframe(show.rename(columns={"prompt_tokens": "prompt tok", "completion_tokens": "completion tok",
@@ -679,8 +688,9 @@ with tab_audit:
         if live:
             st.session_state["live_runs"] = st.session_state.get("live_runs", 0) + 1
         llm = make_llm(mock=not live, config=cfg, mock_latency_s=pacing)
-        st.subheader("Live iteration timeline")
-        status = st.status("Coder is drafting the strategy…", expanded=True)
+        st.subheader("Audit progress")
+        status = st.status("Coder is drafting the strategy…" if live else "Running the offline audit…",
+                           expanded=True)
         live_box = st.empty()
         state: dict = {"iterations": []}
         nb_ctx = notebook_context(user_code) if user_code else None

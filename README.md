@@ -1,6 +1,6 @@
 # Backtest Auditor
 
-[日本語ガイド](README.ja.md) · [Recorded offline audit](docs/demo-audit-mock.md) · [Interactive Mock demo](https://backtest-auditor.onrender.com/)
+[日本語ガイド](README.ja.md) · [Recorded offline audit](docs/demo-audit-mock.md) · [30-second video](docs/media/backtest-mock-30s.mp4) · [Interactive Mock demo](https://backtest-auditor.onrender.com/)
 
 **LLM agents write the trading strategy. Deterministic tests decide whether it is honest.**
 
@@ -140,17 +140,21 @@ python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 pytest                                   # 323 tests, fully offline
 USE_MOCK=1 streamlit run app.py          # offline demo, reproducible
-NEBIUS_API_KEY=... streamlit run app.py  # live Nemotron on Token Factory
+BACKTEST_ENABLE_LIVE_UI=1 NEBIUS_API_KEY=... streamlit run app.py  # opt-in on a private trusted instance
 python cli.py "Buy top-decile 20-day momentum, rebalance weekly" --out run.trace.json   # headless
 python cli.py --live --code examples/leaky_momentum.py   # audit your own strategy file
 python audit_cli.py examples/leaky_momentum.py --fix --no-llm --report audit.html   # printable audit report
 ```
 
-Environment variables: `NEBIUS_API_KEY`, `USE_MOCK`, `NEBIUS_BASE_URL`, `CODER_MODEL`, `AUDITOR_MODEL`, `SUMMARIZER_MODEL`, `MAX_LIVE_RUNS_PER_SESSION` (public demo budget, default 5).
+Environment variables: `NEBIUS_API_KEY`, `USE_MOCK`, `NEBIUS_BASE_URL`, `CODER_MODEL`, `AUDITOR_MODEL`, `SUMMARIZER_MODEL`, `BACKTEST_ENABLE_LIVE_UI` (private opt-in only),
+`MAX_LIVE_RUNS_PER_SESSION` (per-session limit, default 5; not a spending cap).
 
 ### Deploy on Render
 
-`render.yaml` plus `Dockerfile` (Python 3.11-slim). Set `NEBIUS_API_KEY` in the dashboard. Without it the app runs in Mock mode.
+`render.yaml` plus `Dockerfile` (Python 3.11-slim). The blueprint explicitly sets
+`BACKTEST_ENABLE_LIVE_UI=0`; keep the public demonstration in Mock mode without provider credentials.
+Only enable Live on a private instance with a provider key and independent budget controls.
+The CLI's explicit `--live` path is unchanged.
 
 ## LeakBench: deterministic tests vs LLM-only review
 

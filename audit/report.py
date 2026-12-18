@@ -413,7 +413,7 @@ def _section_html(sec: dict, k: int, n: int) -> str:
                + (f' · final code SHA-256: <code>{_e(sec["final_code_hash"])}</code>' if sec.get("final_code_hash") else "")
                + "</p>")
     if clean:
-        out.append('<p class="muted">Clean means honest (no look-ahead or survivorship bias detected), not profitable.</p>')
+        out.append('<p class="muted">Clean means no blocking issue was detected by these tests, not a guarantee of correctness or profitability.</p>')
     if sec.get("error"):
         out.append(f"<pre>{_e(sec['error'][:1500])}</pre>")
     if sec.get("summary"):
