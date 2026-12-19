@@ -1,6 +1,8 @@
 # Backtest Auditor
 
-[日本語ガイド](README.ja.md) · [Recorded offline audit](docs/demo-audit-mock.md) · [30-second video](docs/media/backtest-mock-30s.mp4) · [Interactive Mock demo](https://backtest-auditor.onrender.com/)
+[日本語ガイド](README.ja.md) · [Recorded offline audit](docs/demo-audit-mock.md) · [30-second video](docs/media/backtest-mock-30s.mp4)
+
+For a quick review, start with the recorded offline audit or video above. The existing Render deployment has not been verified against this revision.
 
 **LLM agents write the trading strategy. Deterministic tests decide whether it is honest.**
 

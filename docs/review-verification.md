@@ -2,7 +2,7 @@
 
 - [30秒の操作動画](media/backtest-mock-30s.mp4)は、開発版をローカルのブラウザで実際に操作して収録したものです。最後の画面を保持して30秒に整理しています。外部API・音声は使っていません。クラウドでの所要時間を示す映像ではありません。
 - [スマートフォン幅の入力画面](media/backtest-mobile-input.jpg)と[結果画面](media/backtest-mobile-verdict.jpg)。タッチ有効のChromium、390×844 CSS pxで実行・結果表示・HTMLダウンロードを確認しました。ビューポートとページ全体の横幅は開始時・終了時ともに390pxで、ページのエラーはありませんでした。実機またはSafariでの検証ではありません。
-- 収録は開発版、[Render](https://backtest-auditor.onrender.com/)は既存公開版です。Renderでは匿名のPCブラウザでデフォルトのMock監査とHTMLダウンロードを確認しましたが、無料ホストの起動待ち・実行待ちはローカルより長い場合があります。
+- 収録は開発版です。既存Render公開版では匿名のPCブラウザでデフォルトのMock監査とHTMLダウンロードを確認しましたが、この文書と同じ版かは未確認です。応募レビューには[収録動画](media/backtest-mock-30s.mp4)と[実行済みレポート](demo-audit-mock.md)を使ってください。
 
 ## 再現方法
 

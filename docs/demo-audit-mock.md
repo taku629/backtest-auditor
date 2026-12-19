@@ -88,14 +88,14 @@ rule `survivor_universe+negative_period+backward_fill` on line 9, 11, 17: combin
 
 ### Iterations
 
-| # | Code by | Status | Sharpe | Failing tests |
-|---|---|---|---|---|
-| 1 | Coder | failing | 6.63 | future_perturbation, static_scan, survivorship, plausibility |
-| 2 | Quick fix | clean | 0.73 | – |
+| # | Code by | Status | Sharpe | Blocking failures | Non-blocking warnings |
+|---|---|---|---|---|---|
+| 1 | Coder | failing | 6.63 | future_perturbation, static_scan, survivorship | plausibility (medium) |
+| 2 | Quick fix | clean | 0.73 | None | None |
 
-### Models and token cost
+### Simulated model usage (Mock only; 0 real API calls)
 
-| Model | Calls | Prompt tok | Completion tok | Est. cost |
+| Mock model label | Simulated calls | Simulated prompt tokens | Simulated completion tokens | Simulated cost (not billed) |
 |---|---|---|---|---|
 | `nvidia/nemotron-3-super-120b-a12b` | 1 | 240 | 179 | $0.0002 |
 | `nvidia/Nemotron-3_5-Lightning` | 1 | 388 | 120 | $0.0001 |
