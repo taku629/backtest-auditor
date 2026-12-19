@@ -39,6 +39,8 @@ def test_html_report_from_trace_is_complete_and_self_contained(trace):
     assert "<svg" in h and "<polyline" in h                            # inline equity curve
     assert code_hash(LEAKY["momentum"]) in h                           # audited code hash
     assert "Models and token cost" in h and "nemotron" in h.lower()
+    assert "Offline mock:" in h and "not incurred charges" in h
+    assert "do not isolate the causal" in h and "came from" not in h
     assert "Generated " in h and "UTC" in h
     assert "<script" not in h.lower() and _external_refs(h) == []       # no CDN, no JS
     assert "Before / after" in h and "Sharpe" in h
@@ -51,6 +53,8 @@ def test_markdown_report_from_trace(trace):
     assert "# <-- LEAK ENTERS HERE" in md and "```diff" in md
     assert "| pbo |" in md and "| deflated_sharpe |" in md
     assert "### Models and token cost" in md
+    assert "**Offline mock:**" in md and "not incurred charges" in md
+    assert "do not isolate the causal" in md and "came from" not in md
 
 
 def test_section_draft_vs_final(trace):
