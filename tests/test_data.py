@@ -34,3 +34,15 @@ def test_csv_roundtrip(tmp_path, small_panel):
     assert set(d) == set(FIELDS)
     assert np.allclose(d["close"].to_numpy(), small_panel["close"].dropna(how="all").reindex(d["close"].index)
                        .reindex(columns=d["close"].columns).to_numpy(), equal_nan=True)
+
+
+def test_sample_prices_csv():
+    from pathlib import Path
+
+    sample = Path(__file__).resolve().parent.parent / "examples" / "prices_sample.csv"
+    assert sample.is_file()
+    d = load_long_csv(sample)
+    assert set(d) == set(FIELDS)
+    assert list(d["close"].columns) == ["ALPHA", "BETA", "GAMMA"]
+    assert len(d["close"]) >= 250
+    assert not d["close"].isna().any().any()
