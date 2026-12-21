@@ -43,6 +43,8 @@ GitHub Action:
     fail-on: high
 ```
 
+The [leak catalog](https://github.com/taku629/backtest-auditor/blob/main/docs/leak-catalog.md) shows 24 leak patterns it catches, each with the line it points at and the fix.
+
 Details for the Action and the pre-commit hook are in [`docs/ci.md`](https://github.com/taku629/backtest-auditor/blob/main/docs/ci.md). The sandbox uses POSIX
 process limits, so the command runs on Linux and macOS (on Windows, use WSL).
 
