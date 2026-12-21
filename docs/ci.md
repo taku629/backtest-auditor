@@ -113,7 +113,7 @@ Pass `--format json` to emit a machine-readable report (rendered by `render_json
 ```json
 {
   "tool": "Backtest Auditor",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "data": "synthetic (50 tickers, 1512 dates, 2019-01-02..2024-10-17)",
   "fail_on": "high",
   "passed": false,
