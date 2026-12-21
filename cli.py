@@ -9,9 +9,9 @@ _SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src")
 if _SRC not in sys.path:
     sys.path.insert(0, _SRC)  # run from a checkout without installing
 
-from backtest_auditor.agents.llm import make_llm
-from backtest_auditor.agents.loop import run_audit_loop
-from backtest_auditor.data import generate_panel
+from backtest_leak_auditor.agents.llm import make_llm
+from backtest_leak_auditor.agents.loop import run_audit_loop
+from backtest_leak_auditor.data import generate_panel
 
 
 def main(argv=None) -> int:
@@ -50,7 +50,7 @@ def main(argv=None) -> int:
             f.write(trace.to_json(indent=1))
         print(f"trace written to {a.out}")
     if a.report:
-        from backtest_auditor.audit.report import report_from_trace
+        from backtest_leak_auditor.audit.report import report_from_trace
         fmt = "md" if a.report.lower().endswith((".md", ".markdown")) else "html"
         with open(a.report, "w", encoding="utf-8") as f:
             f.write(report_from_trace(trace.to_dict(), fmt))

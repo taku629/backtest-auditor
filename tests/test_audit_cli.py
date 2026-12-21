@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from backtest_auditor import audit_cli
+from backtest_leak_auditor import audit_cli
 ROOT = Path(__file__).resolve().parent.parent
 LEAKY = ROOT / "examples" / "leaky_momentum.py"
 LEAKY_LINES = {9, 11, 17}   # dropna(axis=1), shift(-1), bfill()
@@ -82,7 +82,7 @@ def test_clean_strategy_passes_even_at_warning(clean_file, capsys):
 
 
 def test_fail_on_threshold_controls_exit(tmp_path, capsys):
-    from backtest_auditor.agents.mock_strategies import REVERSAL_V2   # honest but unprofitable: fails only deflated_sharpe (medium)
+    from backtest_leak_auditor.agents.mock_strategies import REVERSAL_V2   # honest but unprofitable: fails only deflated_sharpe (medium)
     p = tmp_path / "reversal.py"
     p.write_text(REVERSAL_V2)
     assert audit_cli.main([str(p), "--fail-on", "high", "--format", "json"]) == 0
@@ -123,7 +123,7 @@ def test_glob_expansion_and_multiple_files(tmp_path, clean_file, capsys):
 
 
 def test_csv_data_source(tmp_path, clean_file):
-    from backtest_auditor.data import generate_panel
+    from backtest_leak_auditor.data import generate_panel
     panel = generate_panel(n_tickers=12, years=2, n_delisted=2, n_ipo=2)
     long = panel["close"].stack().rename("close").reset_index()
     long.columns = ["date", "ticker", "close"]

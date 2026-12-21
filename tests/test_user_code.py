@@ -1,7 +1,7 @@
-from backtest_auditor.agents.llm import make_llm
-from backtest_auditor.agents.loop import run_audit_loop
-from backtest_auditor.agents.mock_strategies import LEAKY
-from backtest_auditor.data.synthetic import generate_panel
+from backtest_leak_auditor.agents.llm import make_llm
+from backtest_leak_auditor.agents.loop import run_audit_loop
+from backtest_leak_auditor.agents.mock_strategies import LEAKY
+from backtest_leak_auditor.data.synthetic import generate_panel
 
 
 def test_user_code_is_audited_first_without_coder_call():

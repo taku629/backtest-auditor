@@ -1,8 +1,8 @@
 import json
 
-from backtest_auditor.agents.config import load_config
-from backtest_auditor.agents.llm import MockLLM, extract_code
-from backtest_auditor.agents.loop import run_audit_loop
+from backtest_leak_auditor.agents.config import load_config
+from backtest_leak_auditor.agents.llm import MockLLM, extract_code
+from backtest_leak_auditor.agents.loop import run_audit_loop
 
 
 def test_momentum_loop_converges(panel):
@@ -63,8 +63,8 @@ def test_nebius_client_plumbing(monkeypatch, panel):
     """NebiusLLM wiring (base_url, model routing, usage, <think> stripping) without network."""
     from types import SimpleNamespace
 
-    from backtest_auditor.agents.llm import NebiusLLM
-    from backtest_auditor.agents.mock_strategies import MOMENTUM_V3
+    from backtest_leak_auditor.agents.llm import NebiusLLM
+    from backtest_leak_auditor.agents.mock_strategies import MOMENTUM_V3
 
     monkeypatch.setenv("NEBIUS_API_KEY", "test-key")
     llm = NebiusLLM()

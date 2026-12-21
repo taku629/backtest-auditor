@@ -99,7 +99,7 @@ def compact_tests(tests: list[dict], include_passed: bool = True) -> str:
 
 def localized_hint(tests: list[dict]) -> str:
     """'Leak enters at line N: `...`' from the future-perturbation evidence (audit/localize.py), or ''."""
-    from backtest_auditor.audit.localize import localized_message
+    from backtest_leak_auditor.audit.localize import localized_message
     for t in tests:
         if t.get("name") == "future_perturbation" and not t.get("passed"):
             msg = localized_message((t.get("evidence") or {}).get("localized"))

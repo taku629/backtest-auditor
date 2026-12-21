@@ -3,7 +3,7 @@ requires = ["hatchling>=1.21"]
 build-backend = "hatchling.build"
 
 [project]
-name = "backtest-auditor"
+name = "backtest-leak-auditor"
 dynamic = ["version"]
 description = "Deterministic look-ahead, survivorship and overfitting checks for trading-strategy code. No LLM or API key needed."
 readme = "README.md"
@@ -41,7 +41,7 @@ app = ["openai>=1.40", "streamlit>=1.40", "plotly>=5.20"]
 dev = ["pytest>=8.0"]
 
 [project.scripts]
-backtest-auditor = "backtest_auditor.audit_cli:main"
+backtest-leak-auditor = "backtest_leak_auditor.audit_cli:main"
 
 [project.urls]
 Homepage = "https://github.com/taku629/backtest-auditor"
@@ -49,16 +49,16 @@ Issues = "https://github.com/taku629/backtest-auditor/issues"
 Changelog = "https://github.com/taku629/backtest-auditor/blob/main/CHANGELOG.md"
 
 [tool.hatch.version]
-path = "src/backtest_auditor/__init__.py"
+path = "src/backtest_leak_auditor/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/backtest_auditor"]
+packages = ["src/backtest_leak_auditor"]
 # The bundled Yahoo Finance sample is for the demo app in a checkout only; it is not redistributed on PyPI.
-exclude = ["src/backtest_auditor/data/real/*.csv.gz"]
+exclude = ["src/backtest_leak_auditor/data/real/*.csv.gz"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "src/backtest_auditor",
+    "src/backtest_leak_auditor",
     "examples",
     "README.md",
     "CHANGELOG.md",
@@ -66,4 +66,4 @@ include = [
     "pyproject.toml",
     "pytest.ini",
 ]
-exclude = ["src/backtest_auditor/data/real/*.csv.gz"]
+exclude = ["src/backtest_leak_auditor/data/real/*.csv.gz"]
