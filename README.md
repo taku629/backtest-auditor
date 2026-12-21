@@ -29,6 +29,7 @@ vectorbt scripts, backtrader strategies, `strategy(close)` functions and Jupyter
 
 ```bash
 backtest-auditor "strategies/**/*.py" --fail-on high        # CI gate
+backtest-auditor examples/vectorbt_clean.py --data csv:examples/prices_sample.csv
 backtest-auditor strategy.py --format sarif --out audit.sarif
 backtest-auditor strategy.py --fix --no-llm                 # deterministic patch of the leak line, shown as a diff
 backtest-auditor strategy.py --report audit.html            # self-contained report
