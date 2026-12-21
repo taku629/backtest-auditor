@@ -15,9 +15,9 @@ HERE = Path(__file__).resolve().parent
 
 
 def main() -> None:
-    from audit.pbo import compute_pbo, risk_label
+    from backtest_auditor.audit.pbo import compute_pbo, risk_label
     from bench.run_bench import load_strategies
-    from data import generate_panel
+    from backtest_auditor.data import generate_panel
 
     data = generate_panel()
     rows = []

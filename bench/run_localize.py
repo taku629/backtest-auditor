@@ -20,6 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
 
 BENCH_DIR = Path(__file__).resolve().parent
 STRAT_DIR = BENCH_DIR / "strategies"
@@ -57,10 +59,10 @@ STATIC_BLIND = {"L17", "L18", "L19", "L22"}
 
 
 def run(leaky_only: bool = False, log=print, only: list[str] | None = None) -> dict:
-    from audit.leak_tests import run_audit
-    from audit.localize import localize_leak
-    from data.synthetic import generate_panel
-    from sandbox.runner import SandboxExecutor
+    from backtest_auditor.audit.leak_tests import run_audit
+    from backtest_auditor.audit.localize import localize_leak
+    from backtest_auditor.data.synthetic import generate_panel
+    from backtest_auditor.sandbox.runner import SandboxExecutor
 
     data = generate_panel()
     idx = data["close"].index

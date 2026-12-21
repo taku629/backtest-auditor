@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-import audit_cli
-from notebook import extract_strategy, locate
+from backtest_auditor import audit_cli
+from backtest_auditor.notebook import extract_strategy, locate
 
 ROOT = Path(__file__).resolve().parent.parent
 EXAMPLE = ROOT / "examples" / "leaky_research.ipynb"
@@ -219,7 +219,7 @@ def test_glob_picks_up_notebooks_but_not_checkpoints(tmp_path, capsys):
 
 
 def test_annotate_tests_adds_cell_refs():
-    from notebook import annotate_tests, where
+    from backtest_auditor.notebook import annotate_tests, where
     lm = {12: (7, 3), 13: (7, 4)}
     tests = [{"name": "future_perturbation", "evidence": {"localized": {"found": True, "entry": {"line": 12},
                                                                       "chain": [{"line": 13}], "per_line": []}}},
@@ -234,7 +234,7 @@ def test_annotate_tests_adds_cell_refs():
 
 
 def test_escape_dollars_outside_code():
-    from audit.mdsafe import escape_dollars
+    from backtest_auditor.audit.mdsafe import escape_dollars
     s = "cost $0.003 vs $0 `${{ secrets.X }}`\n```\n$ python a.py\n```\nalready \\$1"
     out = escape_dollars(s)
     assert "cost \\$0.003 vs \\$0" in out

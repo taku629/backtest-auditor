@@ -11,18 +11,21 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # our notebook.py wins over Jupyter's
+_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src")
+if _SRC not in sys.path:
+    sys.path.insert(0, _SRC)  # run from a checkout without installing
 
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from agents.config import load_config, use_mock
-from agents.llm import make_llm
-from agents.loop import RunTrace, run_audit_loop
-from audit.mdsafe import escape_dollars
-from data import generate_panel, listing_table, load_long_csv
-from engine import run_backtest
+from backtest_auditor.agents.config import load_config, use_mock
+from backtest_auditor.agents.llm import make_llm
+from backtest_auditor.agents.loop import RunTrace, run_audit_loop
+from backtest_auditor.audit.mdsafe import escape_dollars
+from backtest_auditor.data import generate_panel, listing_table, load_long_csv
+from backtest_auditor.engine import run_backtest
 
 st.set_page_config(page_title="Backtest Auditor", page_icon="🧪", layout="wide")
 
@@ -75,7 +78,7 @@ def synthetic(seed: int, n_tickers: int, years: int):
 
 @st.cache_data(show_spinner=False)
 def real_panel():
-    from data.real import load_real_panel
+    from backtest_auditor.data.real import load_real_panel
     return load_real_panel()
 
 
@@ -160,7 +163,7 @@ def nb_where(nb_map: dict | None, line: int) -> str:
     """'cell N, line M' for a line of a module extracted from an uploaded notebook ('' otherwise)."""
     if not nb_map:
         return ""
-    from notebook import where
+    from backtest_auditor.notebook import where
     return where(nb_map, line)
 
 
@@ -182,7 +185,7 @@ def annotate_trace(trace: dict, nb_map: dict | None) -> dict:
     """Attach the notebook map and 'cell N, line M' references to iterations that audit the extracted code."""
     if not nb_map:
         return trace
-    from notebook import annotate_tests
+    from backtest_auditor.notebook import annotate_tests
     trace["notebook"] = {"filename": nb_map["filename"], "code": nb_map["code"],
                          "line_map": {int(k): list(v) for k, v in nb_map["line_map"].items()}}
     for it in trace.get("iterations", []):
@@ -385,7 +388,7 @@ with tab_audit:
                                             "Iteration 1 runs it unchanged; Nemotron only repairs it.")
     user_code = None
     if origin.startswith("Audit"):
-        from agents.mock_strategies import LEAKY
+        from backtest_auditor.agents.mock_strategies import LEAKY
         if "user_code" not in st.session_state:
             st.session_state["user_code"] = LEAKY["momentum"]
         zoo = leak_zoo()
@@ -400,7 +403,7 @@ with tab_audit:
                                  help="Code cells are concatenated (magics skipped) and generate_signals is extracted "
                                       "with the helpers, constants and imports it uses.")
         if up_nb is not None and st.session_state.get("nb_loaded") != (up_nb.name, up_nb.size):
-            from notebook import extract_strategy
+            from backtest_auditor.notebook import extract_strategy
             r = extract_strategy(up_nb.getvalue(), up_nb.name)
             st.session_state["nb_loaded"] = (up_nb.name, up_nb.size)
             if r.get("ok"):
@@ -414,7 +417,7 @@ with tab_audit:
                                                (f"; skipped {len(r['skipped'])} magic/invalid line(s)" if r.get("skipped") else ""))
                 st.rerun()
             else:
-                from audit.adapters import adapt_or_none
+                from backtest_auditor.audit.adapters import adapt_or_none
                 src = up_nb.getvalue().decode("utf-8", errors="replace")
                 ad = adapt_or_none(src) if not up_nb.name.endswith(".ipynb") else None
                 if ad is not None and ad.adapted:
@@ -428,7 +431,7 @@ with tab_audit:
         user_code = st.text_area("Strategy code: generate_signals(data) -> weights, or strategy(close) / "
                                  "vectorbt entries & exits / a backtrader Strategy (auto-detected)",
                                  key="user_code", height=260)
-        from audit.adapters import adapt_or_none
+        from backtest_auditor.audit.adapters import adapt_or_none
         _ad = adapt_or_none(user_code or "")
         if _ad is not None and _ad.adapted:
             st.caption(f"{_ad.caption}: the audit appends a small `generate_signals` wrapper (your line numbers "
@@ -624,7 +627,7 @@ def render_results(trace: dict, data: dict):
             render_pbo(final["tests"], key=f"rep_{final['index']}")
             with st.expander("Raw evidence (JSON)"):
                 st.json(final["tests"], expanded=False)
-        from audit.report import report_from_trace
+        from backtest_auditor.audit.report import report_from_trace
         close = data["close"]
         ddesc = f"{close.shape[1]} tickers, {len(close)} days, {close.index[0]:%Y-%m-%d}..{close.index[-1]:%Y-%m-%d}"
         d1, d2, d3 = st.columns(3)
@@ -669,7 +672,7 @@ def _initial_code(code):
     """User code in another format (vectorbt, backtrader, strategy(close)) gets the adapter wrapper appended."""
     if not code:
         return None
-    from audit.adapters import adapt_or_none
+    from backtest_auditor.audit.adapters import adapt_or_none
     ad = adapt_or_none(code)
     return ad.code if ad is not None and ad.adapted else code
 
@@ -711,7 +714,7 @@ with tab_audit:
                 it = state["iterations"][-1]
                 it.update(status="clean" if e["clean"] else "failing", tests=e["tests"], metrics=e["metrics"])
                 if nb_ctx and it.get("code") == nb_ctx["code"]:
-                    from notebook import annotate_tests
+                    from backtest_auditor.notebook import annotate_tests
                     annotate_tests(it["tests"], nb_ctx["line_map"])
             elif t == "error":
                 state["iterations"][-1].update(status="error", error=e["error"])

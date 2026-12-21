@@ -27,7 +27,7 @@ from collections import Counter
 
 import numpy as np
 
-from audit.leak_tests import choose_cuts, perturb_after
+from backtest_auditor.audit.leak_tests import choose_cuts, perturb_after
 
 KIND_LABEL = {"time": "time-indexed rows changed", "whole": "non-time object changed"}
 
@@ -245,7 +245,7 @@ def localize_leak(code: str, data: dict, cut_positions: list[int] | None = None,
     a date <= cut changed (nothing leaks at these cuts). Raises ``sandbox.tracer.TraceError`` on policy/sandbox
     errors.
     """
-    from sandbox.tracer import run_trace
+    from backtest_auditor.sandbox.tracer import run_trace
 
     t0 = time.time()
     src = code.splitlines()

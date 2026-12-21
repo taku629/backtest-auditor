@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from audit.localize import instrument, localize_leak, localized_message
-from sandbox.tracer import TraceError
+from backtest_auditor.audit.localize import instrument, localize_leak, localized_message
+from backtest_auditor.sandbox.tracer import TraceError
 
 ROOT = Path(__file__).resolve().parent.parent
 STRAT = ROOT / "bench" / "strategies"
@@ -86,8 +86,8 @@ def test_hard_timeout(small_panel):
 
 
 def test_run_audit_attaches_localized_evidence(small_panel):
-    from audit.leak_tests import run_audit
-    from sandbox.runner import SandboxExecutor
+    from backtest_auditor.audit.leak_tests import run_audit
+    from backtest_auditor.sandbox.runner import SandboxExecutor
     code = (STRAT / "L17_rank_default_axis.py").read_text()
     rep = run_audit(small_panel, SandboxExecutor(code), code)
     fp = next(t for t in rep.tests if t.name == "future_perturbation")
@@ -95,7 +95,7 @@ def test_run_audit_attaches_localized_evidence(small_panel):
     lz = fp.evidence["localized"]
     assert lz["found"] and lz["entry"]["line"] == _line_of(code, "mom.rank(pct=True)")
     # prompts: the Auditor input carries the line
-    from agents import prompts as P
+    from backtest_auditor.agents import prompts as P
     tests = rep.to_dict()["tests"]
     assert f"Leak enters at line {lz['entry']['line']}" in P.localized_hint(tests)
     assert "per_line" not in P.compact_tests(tests)

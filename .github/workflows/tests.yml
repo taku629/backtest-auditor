@@ -1,0 +1,55 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: pytest (Python ${{ matrix.python-version }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        include:
+          - os: macos-latest
+            python-version: "3.12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install the package with test and demo extras
+        run: python -m pip install -e ".[dev,app]"
+      - name: Run tests
+        run: python -m pytest -q
+
+  package:
+    name: Build and check the distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check dist/*
+      - name: Smoke-test the installed command
+        run: |
+          python -m pip install dist/*.whl
+          cd "$RUNNER_TEMP"
+          backtest-auditor --version
+          backtest-auditor "$GITHUB_WORKSPACE/examples/vectorbt_clean.py"
+          if backtest-auditor "$GITHUB_WORKSPACE/examples/leaky_momentum.py"; then
+            echo "::error::the leaky example should fail the audit"; exit 1
+          fi
