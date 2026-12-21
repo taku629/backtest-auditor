@@ -114,8 +114,8 @@ def load_strategies(strat_dir: Path = STRAT_DIR) -> list[dict]:
 # Deterministic audit (same path as agents/loop.py: policy check -> sandbox -> run_audit)
 # ----------------------------------------------------------------------------
 def deterministic_audit(code: str, data: dict, *, sandbox: bool = True, timeout: float = 90.0) -> dict:
-    from backtest_auditor.audit.leak_tests import in_process_executor, run_audit
-    from backtest_auditor.sandbox.runner import SandboxError, SandboxExecutor, check_policy
+    from backtest_leak_auditor.audit.leak_tests import in_process_executor, run_audit
+    from backtest_leak_auditor.sandbox.runner import SandboxError, SandboxExecutor, check_policy
 
     t0 = time.time()
     try:
@@ -186,8 +186,8 @@ def parse_verdict(text: str) -> dict | None:
 
 def make_judge_client():
     """Reuse the project's Nebius client (agents/llm.py) with a dedicated 'judge' route per model."""
-    from backtest_auditor.agents.config import ModelRoute, load_config
-    from backtest_auditor.agents.llm import NebiusLLM
+    from backtest_leak_auditor.agents.config import ModelRoute, load_config
+    from backtest_leak_auditor.agents.llm import NebiusLLM
 
     cfg = load_config()
     llm = NebiusLLM(cfg)
@@ -203,7 +203,7 @@ def make_judge_client():
 
 
 def llm_judge(model: str, code: str, cache: dict, call=None) -> dict:
-    from backtest_auditor.agents.config import estimate_cost
+    from backtest_leak_auditor.agents.config import estimate_cost
 
     key = _cache_key(model, code)
     if key in cache:
@@ -388,8 +388,8 @@ def ablations(rows: list[dict]) -> dict:
 def run(*, use_llm: bool = True, models: list[str] | None = None, sandbox: bool = True,
         only: list[str] | None = None, notes: list[str] | None = None, verbose: bool = True,
         workers: int = 6) -> dict:
-    from backtest_auditor.data import generate_panel
-    from backtest_auditor.data.synthetic import SyntheticConfig
+    from backtest_leak_auditor.data import generate_panel
+    from backtest_leak_auditor.data.synthetic import SyntheticConfig
 
     models = models or DEFAULT_MODELS
     strategies = load_strategies()

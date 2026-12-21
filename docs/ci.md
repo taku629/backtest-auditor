@@ -8,13 +8,13 @@ No LLM, no API key, no network. Same input, same seed, same verdict.
 ## Command line
 
 ```bash
-pip install backtest-auditor              # or, in a checkout: python audit_cli.py ... with the same arguments
-backtest-auditor strategies/*.py                       # text report, exit 1 on critical/high failures
-backtest-auditor "strategies/**/*.py" --fail-on warning # stricter: medium findings fail too
-backtest-auditor strat.py --format sarif --out results.sarif
-backtest-auditor strat.py --data csv:prices.csv         # long CSV: date,ticker,close[,open,high,low,volume]
-backtest-auditor strat.py --fix                         # ⚡ Quick fix diff (no LLM); Nemotron fallback with NEBIUS_API_KEY
-backtest-auditor strat.py --fix --write --no-llm        # write the deterministic patch to strat.fixed.py, never call an LLM
+pip install backtest-leak-auditor              # or, in a checkout: python audit_cli.py ... with the same arguments
+backtest-leak-auditor strategies/*.py                       # text report, exit 1 on critical/high failures
+backtest-leak-auditor "strategies/**/*.py" --fail-on warning # stricter: medium findings fail too
+backtest-leak-auditor strat.py --format sarif --out results.sarif
+backtest-leak-auditor strat.py --data csv:prices.csv         # long CSV: date,ticker,close[,open,high,low,volume]
+backtest-leak-auditor strat.py --fix                         # ⚡ Quick fix diff (no LLM); Nemotron fallback with NEBIUS_API_KEY
+backtest-leak-auditor strat.py --fix --write --no-llm        # write the deterministic patch to strat.fixed.py, never call an LLM
 ```
 
 | Option | Default | Meaning |

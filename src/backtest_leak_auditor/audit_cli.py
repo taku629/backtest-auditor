@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Backtest Auditor for CI: deterministic look-ahead / survivorship audit of strategy files.
 
-    backtest-auditor strategies/*.py [--data synthetic|csv:PATH] [--format text|markdown|json|sarif]
+    backtest-leak-auditor strategies/*.py [--data synthetic|csv:PATH] [--format text|markdown|json|sarif]
                         [--fail-on critical|high|warning] [--out FILE] [--sarif-out FILE] [--fix [--write]]
 
 Each file defines ``generate_signals(data) -> weights``, or is in another format that ``audit/adapters.py``
@@ -37,11 +37,11 @@ import warnings  # noqa: E402
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 
-from backtest_auditor import __version__  # noqa: E402
-from backtest_auditor.audit.ast_scan import scan_code  # noqa: E402
-from backtest_auditor.audit.leak_tests import SEVERITY_ORDER, run_audit  # noqa: E402
-from backtest_auditor.sandbox.runner import SandboxError, SandboxExecutor, check_policy  # noqa: E402
-from backtest_auditor.notebook import extract_strategy  # noqa: E402
+from backtest_leak_auditor import __version__  # noqa: E402
+from backtest_leak_auditor.audit.ast_scan import scan_code  # noqa: E402
+from backtest_leak_auditor.audit.leak_tests import SEVERITY_ORDER, run_audit  # noqa: E402
+from backtest_leak_auditor.sandbox.runner import SandboxError, SandboxExecutor, check_policy  # noqa: E402
+from backtest_leak_auditor.notebook import extract_strategy  # noqa: E402
 
 TOOL_NAME = "Backtest Auditor"
 TOOL_VERSION = __version__
@@ -60,7 +60,7 @@ GH_LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low": "n
 LOOKAHEAD_RULES = {"negative_shift", "negative_pct_change", "negative_diff", "centered_window", "backward_fill",
                    "interpolation", "full_sample_statistic", "survivor_universe"}
 try:  # the newer pandas-trap hint rules (time_axis_rank, resample_start_label, ...)
-    from backtest_auditor.audit.ast_scan import LOOKAHEAD_RULE_IDS as _EXTRA_RULES
+    from backtest_leak_auditor.audit.ast_scan import LOOKAHEAD_RULE_IDS as _EXTRA_RULES
     LOOKAHEAD_RULES = set(LOOKAHEAD_RULES) | set(_EXTRA_RULES)
 except ImportError:
     pass
@@ -173,10 +173,10 @@ def display_path(p: Path) -> str:
 
 def load_data(spec: str) -> dict:
     if spec == "synthetic":
-        from backtest_auditor.data import generate_panel
+        from backtest_leak_auditor.data import generate_panel
         return generate_panel()
     if spec.startswith("csv:"):
-        from backtest_auditor.data import load_long_csv
+        from backtest_leak_auditor.data import load_long_csv
         return load_long_csv(spec[4:])
     raise ValueError(f"--data must be 'synthetic' or 'csv:PATH', got {spec!r}")
 
@@ -269,7 +269,7 @@ def audit_file(path: Path, data: dict, *, seed: int = 7, n_cuts: int = 6, cost_b
         code = nb["code"]
     else:
         code = path.read_text(encoding="utf-8")
-    from backtest_auditor.audit.adapters import AdapterError, adapt
+    from backtest_leak_auditor.audit.adapters import AdapterError, adapt
     adapted = None
     try:
         adapted = adapt(code, strategy_format)
@@ -305,7 +305,7 @@ def audit_file(path: Path, data: dict, *, seed: int = 7, n_cuts: int = 6, cost_b
         res.equity = _equity_dict(rep.equity)
     except (SandboxError, RuntimeError, ValueError) as e:
         res.error = str(e)
-        from backtest_auditor.audit.leak_tests import evaluate_static
+        from backtest_leak_auditor.audit.leak_tests import evaluate_static
         static = evaluate_static(code).to_dict()
         res.tests = [{"name": "sandbox", "passed": False, "severity": "critical", "blocking": True,
                       "summary": "Strategy could not be executed, so the dynamic tests did not run.",
@@ -394,7 +394,7 @@ def propose_fix(path: Path, res: FileResult, data: dict, *, mock: bool, max_iter
     if quick and res.adapted is not None and not res.adapted.localizable:
         quick = False   # module-level script wrapped with shifted lines: patches would not map back
     if quick and res.raw and (res.code or not res.notebook):
-        from backtest_auditor.audit.quickfix import public, quick_fix
+        from backtest_leak_auditor.audit.quickfix import public, quick_fix
         code = res.code or path.read_text(encoding="utf-8")
         qf_full = quick_fix(code, data, report=res.raw, seed=seed, n_cuts=n_cuts, cost_bps=cost_bps,
                             timeout=timeout, name=path.name if not res.notebook else path.stem + ".py")
@@ -420,8 +420,8 @@ def propose_fix(path: Path, res: FileResult, data: dict, *, mock: bool, max_iter
     if res.notebook and not res.code:
         res.fix_status = "no_strategy_extracted"
         return
-    from backtest_auditor.agents.llm import make_llm
-    from backtest_auditor.agents.loop import run_audit_loop
+    from backtest_leak_auditor.agents.llm import make_llm
+    from backtest_leak_auditor.agents.loop import run_audit_loop
     code = res.code or path.read_text(encoding="utf-8")   # notebooks: the extracted module -> <name>.fixed.py
     trace = run_audit_loop(strategy_hypothesis(code, path), data, make_llm(mock=mock), max_iters=max_iters,
                            cost_bps=cost_bps, initial_code=code, summarize=False, quick_fix=False)
@@ -678,7 +678,7 @@ def render_sarif(results: list[FileResult], fail_on: str, data_desc: str) -> str
 
 def write_report(results: list[FileResult], path: str, data_desc: str) -> str:
     """Self-contained audit report (audit/report.py): HTML unless the path ends in .md/.markdown."""
-    from backtest_auditor.audit.report import render_html, render_markdown, section_from_file_result
+    from backtest_leak_auditor.audit.report import render_html, render_markdown, section_from_file_result
     secs = [section_from_file_result(r) for r in results]
     meta = {"data": data_desc, "version": TOOL_VERSION}
     md = path.lower().endswith((".md", ".markdown"))
@@ -729,7 +729,7 @@ def github_annotations(results: list[FileResult]) -> list[str]:
 # Main
 # ----------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="backtest-auditor", description=__doc__.split("\n\n")[0],
+    ap = argparse.ArgumentParser(prog="backtest-leak-auditor", description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--version", action="version", version=f"%(prog)s {TOOL_VERSION}")
     ap.add_argument("paths", nargs="+", help="strategy .py / .ipynb files or globs (quoted globs are expanded, "

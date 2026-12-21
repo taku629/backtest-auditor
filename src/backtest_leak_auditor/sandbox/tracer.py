@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from backtest_auditor.sandbox.runner import _site_dirs, check_policy
+from backtest_leak_auditor.sandbox.runner import _site_dirs, check_policy
 
 TRACE_CHILD = Path(__file__).with_name("_trace_child.py")
 RESERVED_PREFIX = "_bta_"

@@ -1,7 +1,7 @@
 name: Release to PyPI
 
 # Runs when a GitHub release is published. Before the first run, add this repository as a
-# "trusted publisher" for the backtest-auditor project on PyPI (no API token is stored here):
+# "trusted publisher" for the backtest-leak-auditor project on PyPI (no API token is stored here):
 # https://docs.pypi.org/trusted-publishers/adding-a-publisher/
 on:
   release:

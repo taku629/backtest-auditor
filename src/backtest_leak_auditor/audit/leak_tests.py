@@ -19,10 +19,10 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
-from backtest_auditor.audit.ast_scan import scan_code
-from backtest_auditor.audit.overfitting import deflated_sharpe, split_sharpes
-from backtest_auditor.data.synthetic import FIELDS
-from backtest_auditor.engine.backtester import BacktestConfig, align_weights, run_backtest
+from backtest_leak_auditor.audit.ast_scan import scan_code
+from backtest_leak_auditor.audit.overfitting import deflated_sharpe, split_sharpes
+from backtest_leak_auditor.data.synthetic import FIELDS
+from backtest_leak_auditor.engine.backtester import BacktestConfig, align_weights, run_backtest
 
 Executor = Callable[[list[dict]], list[pd.DataFrame]]
 BLOCKING = ("critical", "high")
@@ -345,7 +345,7 @@ def evaluate_pbo(code: str | None, data: dict, *, cost_bps: float = 10.0, execut
     a PBO near 0.5 can also mean the variants are near-identical (tuning adds nothing) rather than that the
     strategy is a mined artefact. Fails when PBO > 0.5 (the in-sample best variant lands at or below the
     out-of-sample median more often than not); 0.25 < PBO <= 0.5 passes with "moderate" risk."""
-    from backtest_auditor.audit.pbo import PBO_FAIL, compute_pbo, risk_label
+    from backtest_leak_auditor.audit.pbo import PBO_FAIL, compute_pbo, risk_label
     if skip_reason:
         res = {"status": "skipped", "reason": skip_reason}
     elif not code:
@@ -417,7 +417,7 @@ def _relocalize_adapted(code: str, evidence: dict) -> None:
     """Adapted code (audit/adapters.py) ends in a generated wrapper. When the localizer can only blame the wrapper
     (the leak flows through a library stub, e.g. backtrader's line[1]), point at the static look-ahead finding in
     the user's own lines instead, or report that the line could not be pinned."""
-    from backtest_auditor.audit.adapters import WRAPPER_MARK
+    from backtest_leak_auditor.audit.adapters import WRAPPER_MARK
     lz = evidence.get("localized")
     if WRAPPER_MARK not in code or not isinstance(lz, dict) or not lz.get("found") or not lz.get("entry"):
         return
@@ -425,7 +425,7 @@ def _relocalize_adapted(code: str, evidence: dict) -> None:
     mark = next(i for i, ln in enumerate(lines, 1) if ln.strip() == WRAPPER_MARK)
     if lz["entry"].get("line", 0) < mark:
         return
-    from backtest_auditor.audit.ast_scan import LOOKAHEAD_RULE_IDS
+    from backtest_leak_auditor.audit.ast_scan import LOOKAHEAD_RULE_IDS
     static = [f for f in scan_code(code) if f.rule in LOOKAHEAD_RULE_IDS and f.line < mark]
     if static:
         f = static[0]
@@ -487,7 +487,7 @@ def run_audit(data: dict, executor: Executor, code: str | None = None, *, n_tria
     fp_t = by["future_perturbation"]
     if localize and code and not fp_t.passed:  # pinpoint the line where future data enters (audit/localize.py)
         try:
-            from backtest_auditor.audit.localize import localize_leak
+            from backtest_leak_auditor.audit.localize import localize_leak
             leak_pos = [int(close.index.get_loc(c["cut_date"])) for c in fp_t.evidence.get("cuts", []) if c.get("leaked")]
             fp_t.evidence["localized"] = localize_leak(code, data, cut_positions=leak_pos or None, seed=seed,
                                                        n_cuts=n_cuts)

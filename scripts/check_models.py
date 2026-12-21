@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 from openai import OpenAI  # noqa: E402
 
-from backtest_auditor.agents.config import load_config  # noqa: E402
+from backtest_leak_auditor.agents.config import load_config  # noqa: E402
 
 
 def main() -> int:

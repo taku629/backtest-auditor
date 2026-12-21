@@ -65,7 +65,7 @@ def test_app_notebook_cell_refs(monkeypatch):
     """An uploaded notebook's leak line, static findings and Quick fix are reported as 'cell N, line M'."""
     import sys
     sys.path.insert(0, str(Path(APP).parent))
-    from backtest_auditor.notebook import extract_strategy
+    from backtest_leak_auditor.notebook import extract_strategy
     monkeypatch.setenv("USE_MOCK", "1")
     monkeypatch.delenv("NEBIUS_API_KEY", raising=False)
     nb = extract_strategy((Path(APP).parent / "examples" / "leaky_research.ipynb").read_bytes(), "leaky_research.ipynb")
@@ -86,7 +86,7 @@ def test_app_notebook_cell_refs(monkeypatch):
     assert "cell 9, line 7" in md or "cell 10, line 4" in md  # static findings / flagged-code notes
     tr = at.session_state["trace"]
     assert tr["notebook"]["filename"] == "leaky_research.ipynb"
-    from backtest_auditor.audit.report import report_from_trace
+    from backtest_leak_auditor.audit.report import report_from_trace
     rep = report_from_trace(tr, "md", "synthetic")
     assert "cell 10, line 4" in rep
     assert not any("nemotron" in m.value.lower() and "code by" in m.value for m in at.markdown)  # mock label

@@ -39,9 +39,9 @@ def load_holdout() -> list[dict]:
 
 
 def run_one(s: dict, data: dict) -> dict:
-    from backtest_auditor.audit.leak_tests import run_audit
-    from backtest_auditor.audit.quickfix import quick_fix
-    from backtest_auditor.sandbox.runner import SandboxError, SandboxExecutor
+    from backtest_leak_auditor.audit.leak_tests import run_audit
+    from backtest_leak_auditor.audit.quickfix import quick_fix
+    from backtest_leak_auditor.sandbox.runner import SandboxError, SandboxExecutor
 
     code = s["stripped"]
     t0 = time.time()
@@ -216,7 +216,7 @@ def run(only: list[str] | None = None, log=print) -> dict:
     from bench.run_bench import load_strategies
     import pandas as pd
 
-    from backtest_auditor.data.synthetic import generate_panel
+    from backtest_leak_auditor.data.synthetic import generate_panel
 
     data = generate_panel(seed=51)   # same panel as bench/run_repair.py
     strategies = load_strategies() + load_holdout()

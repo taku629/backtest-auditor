@@ -107,7 +107,7 @@ def make_config():
     """The repo's routing plus one coder route per studied model (same sampling settings as the app's Coder)."""
     from dataclasses import replace
 
-    from backtest_auditor.agents.config import load_config
+    from backtest_leak_auditor.agents.config import load_config
 
     cfg = load_config()
     base = cfg.route("coder")
@@ -120,7 +120,7 @@ def make_config():
 
 
 def messages_for(prompt: dict, system: str) -> list[dict]:
-    from backtest_auditor.agents import prompts as P
+    from backtest_leak_auditor.agents import prompts as P
 
     if system == "app":
         return [{"role": "system", "content": P.CODER_SYSTEM},
@@ -144,7 +144,7 @@ Return the corrected complete generate_signals function in one ```python code bl
 def draft(prompt: dict, model: str, system: str, llm: CachedBudgetLLM, replicate: int = 0,
           retry_of: dict | None = None) -> dict:
     """One Coder call. ``retry_of`` = the crashed first draft: the error is fed back once (as the app's loop does)."""
-    from backtest_auditor.agents.llm import extract_code
+    from backtest_leak_auditor.agents.llm import extract_code
 
     llm.tag.strategy, llm.tag.replicate = prompt["id"], replicate
     llm.tag.condition = f"{model}/{system}" + ("/retry" if retry_of else "")
@@ -159,7 +159,7 @@ def draft(prompt: dict, model: str, system: str, llm: CachedBudgetLLM, replicate
         return {"status": "skipped_budget", "error": str(e)}
     except Exception as e:  # noqa: BLE001 - an API failure is recorded, never hidden
         return {"status": "api_error", "error": f"{type(e).__name__}: {e}"[:400]}
-    from backtest_auditor.agents.config import estimate_cost
+    from backtest_leak_auditor.agents.config import estimate_cost
     return {"status": "drafted", "code": extract_code(resp.text), "model_id": resp.model,
             "prompt_tokens": resp.prompt_tokens, "completion_tokens": resp.completion_tokens,
             "cost_usd": round(estimate_cost(resp.model, resp.prompt_tokens, resp.completion_tokens) or 0.0, 6),
@@ -174,9 +174,9 @@ def _sh(m: dict | None) -> float | None:
 
 
 def audit_draft(code: str, data: dict, *, timeout: float = 90.0, pbo: bool = True) -> dict:
-    from backtest_auditor.audit.leak_tests import run_audit
-    from backtest_auditor.audit.quickfix import quick_fix
-    from backtest_auditor.sandbox.runner import SandboxError, SandboxExecutor, check_policy
+    from backtest_leak_auditor.audit.leak_tests import run_audit
+    from backtest_leak_auditor.audit.quickfix import quick_fix
+    from backtest_leak_auditor.sandbox.runner import SandboxError, SandboxExecutor, check_policy
 
     t0 = time.time()
     v = check_policy(code)
@@ -240,11 +240,11 @@ def run_wild(*, only: list[str] | None = None, models: tuple[str, ...] = tuple(M
         if offline:
             llm = OfflineLLM(cfg)
         else:
-            from backtest_auditor.agents.llm import NebiusLLM
+            from backtest_leak_auditor.agents.llm import NebiusLLM
             llm = NebiusLLM(cfg)
     wrapped = CachedBudgetLLM(llm, cache_path=cache_path, spend_path=spend_path, budget=budget)
     if data is None:
-        from backtest_auditor.data import generate_panel
+        from backtest_leak_auditor.data import generate_panel
         data = generate_panel(seed=51)
     prompts = [p for p in WILD_PROMPTS if not only or p["id"] in only]
     jobs = [(p, m, s) for m in models for s in systems for p in prompts]
@@ -319,7 +319,7 @@ def requickfix(res: dict, data: dict, *, verbose: bool = True) -> dict:
 def repair_with_loop(res: dict, data: dict, llm, *, max_iters: int = 3, verbose: bool = True) -> dict:
     """Leaky drafts that Quick fix could not repair go through the app's full loop (Quick fix -> Nemotron Ultra
     Auditor -> Nemotron Super Coder), starting from the draft as user code. Summarizer and PBO off to save cost."""
-    from backtest_auditor.agents.loop import run_audit_loop
+    from backtest_leak_auditor.agents.loop import run_audit_loop
 
     prompts = {p["id"]: p for p in WILD_PROMPTS}
     for r in leaky_runs(res):
@@ -593,13 +593,13 @@ def main(argv: list[str] | None = None) -> int:
         res = run_wild(only=args.only, models=tuple(args.models), systems=tuple(args.systems), budget=args.budget,
                        offline=args.offline, reaudit=args.reaudit, pbo=not args.no_pbo)
     if args.requickfix or args.repair_loop:
-        from backtest_auditor.data import generate_panel
+        from backtest_leak_auditor.data import generate_panel
         data = generate_panel(seed=51)
         if args.requickfix:
             requickfix(res, data)
         if args.repair_loop:
-            from backtest_auditor.agents.config import load_config
-            from backtest_auditor.agents.llm import NebiusLLM
+            from backtest_leak_auditor.agents.config import load_config
+            from backtest_leak_auditor.agents.llm import NebiusLLM
             inner = OfflineLLM(load_config()) if args.offline else NebiusLLM(load_config())
             wrapped = CachedBudgetLLM(inner, cache_path=CACHE_PATH, spend_path=SPEND_LOG, budget=args.budget)
             repair_with_loop(res, data, wrapped)
