@@ -768,6 +768,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if sys.platform == "win32":
+        print(
+            "Backtest Auditor needs Linux or macOS (the sandbox uses POSIX process limits). "
+            "On Windows, run it under WSL.",
+            file=sys.stderr,
+        )
+        return 2
     a = build_parser().parse_args(argv)
     files, missing = expand_paths(a.paths)
     for m in missing:

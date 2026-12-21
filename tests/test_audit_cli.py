@@ -271,3 +271,11 @@ def test_fix_with_mock_llm_writes_clean_candidate(tmp_path, capsys):
     fixed = tmp_path / "leaky.fixed.py"
     assert f["fix_status"] == "clean" and fixed.exists()
     assert audit_cli.main([str(fixed), "--fail-on", "high"]) == 0
+
+
+def test_windows_exits_with_clear_message(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert audit_cli.main([]) == 2
+    err = capsys.readouterr().err
+    assert "WSL" in err
+    assert "POSIX" in err
