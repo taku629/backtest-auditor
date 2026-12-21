@@ -8,13 +8,13 @@ No LLM, no API key, no network. Same input, same seed, same verdict.
 ## Command line
 
 ```bash
-pip install -r requirements.txt
-python audit_cli.py strategies/*.py                       # text report, exit 1 on critical/high failures
-python audit_cli.py "strategies/**/*.py" --fail-on warning # stricter: medium findings fail too
-python audit_cli.py strat.py --format sarif --out results.sarif
-python audit_cli.py strat.py --data csv:prices.csv         # long CSV: date,ticker,close[,open,high,low,volume]
-python audit_cli.py strat.py --fix                         # ⚡ Quick fix diff (no LLM); Nemotron fallback with NEBIUS_API_KEY
-python audit_cli.py strat.py --fix --write --no-llm        # write the deterministic patch to strat.fixed.py, never call an LLM
+pip install backtest-auditor              # or, in a checkout: python audit_cli.py ... with the same arguments
+backtest-auditor strategies/*.py                       # text report, exit 1 on critical/high failures
+backtest-auditor "strategies/**/*.py" --fail-on warning # stricter: medium findings fail too
+backtest-auditor strat.py --format sarif --out results.sarif
+backtest-auditor strat.py --data csv:prices.csv         # long CSV: date,ticker,close[,open,high,low,volume]
+backtest-auditor strat.py --fix                         # ⚡ Quick fix diff (no LLM); Nemotron fallback with NEBIUS_API_KEY
+backtest-auditor strat.py --fix --write --no-llm        # write the deterministic patch to strat.fixed.py, never call an LLM
 ```
 
 | Option | Default | Meaning |
@@ -128,7 +128,7 @@ jobs:
           # upload-sarif: "false"
 ```
 
-The composite action sets up Python 3.11, installs `requirements.txt` from the action, runs `audit_cli.py`,
+The composite action sets up Python 3.11, installs numpy and pandas (plus `openai` when `extra-args` contains `--fix`), runs `audit_cli.py`,
 prints the report, writes `::error` annotations and a Markdown job summary, uploads SARIF to code scanning
 (skipped quietly when the token lacks `security-events: write`, e.g. fork PRs), then fails the job if the
 audit failed. Outputs: `exit-code`, `sarif-file`, `report-file`.

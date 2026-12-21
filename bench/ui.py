@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from audit.mdsafe import escape_dollars
+from backtest_auditor.audit.mdsafe import escape_dollars
 
 RESULTS_JSON = Path(__file__).resolve().parent / "results.json"
 SHORT = {"deterministic": "Deterministic audit"}

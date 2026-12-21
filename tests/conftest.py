@@ -13,11 +13,11 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 
 @pytest.fixture(scope="session")
 def panel():
-    from data import generate_panel
+    from backtest_auditor.data import generate_panel
     return generate_panel()
 
 
 @pytest.fixture(scope="session")
 def small_panel():
-    from data import generate_panel
+    from backtest_auditor.data import generate_panel
     return generate_panel(n_tickers=20, years=3, n_delisted=4, n_ipo=3)

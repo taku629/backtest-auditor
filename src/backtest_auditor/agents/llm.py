@@ -5,8 +5,8 @@ import re
 import time
 from dataclasses import asdict, dataclass
 
-from agents.config import AgentConfig, load_config, use_mock
-from agents.mock_strategies import SCENARIOS, pick_scenario
+from backtest_auditor.agents.config import AgentConfig, load_config, use_mock
+from backtest_auditor.agents.mock_strategies import SCENARIOS, pick_scenario
 
 THINK_RE = re.compile(r"<think>.*?</think>", re.S)
 CODE_RE = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.S)

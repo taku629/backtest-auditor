@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from sandbox.runner import check_policy, run_strategy
+from backtest_auditor.sandbox.runner import check_policy, run_strategy
 
 OK = '''
 import numpy as np
@@ -15,7 +15,7 @@ def generate_signals(data):
 
 @pytest.fixture(scope="module")
 def tiny():
-    from data import generate_panel
+    from backtest_auditor.data import generate_panel
     return generate_panel(n_tickers=6, years=1, n_delisted=1, n_ipo=1)
 
 

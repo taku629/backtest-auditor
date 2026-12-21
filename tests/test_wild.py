@@ -1,7 +1,7 @@
 """Offline tests of the in-the-wild study (bench/run_wild.py) and its app panel (bench/ui.render_wild)."""
 import json
 
-from agents.llm import LLMResponse
+from backtest_auditor.agents.llm import LLMResponse
 
 LEAKY = '''import pandas as pd
 

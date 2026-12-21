@@ -28,8 +28,8 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-from data.real import DATA_FILE, REAL_END, REAL_START, REAL_TICKERS  # noqa: E402
+sys.path.insert(0, str(ROOT / "src"))
+from backtest_auditor.data.real import DATA_FILE, REAL_END, REAL_START, REAL_TICKERS  # noqa: E402
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")

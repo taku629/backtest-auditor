@@ -1,6 +1,56 @@
 # Backtest Auditor
 
-**LLM agents write the trading strategy. Deterministic tests decide whether it is honest.**
+**Catch look-ahead bias, survivorship bias and overfitting in trading-strategy code before it costs money.**
+Deterministic tests, no LLM and no API key. Works as a command, a GitHub Action and a pre-commit hook.
+
+## Quick start
+
+```bash
+pip install backtest-auditor            # before the first PyPI release: pip install "git+https://github.com/taku629/backtest-auditor"
+backtest-auditor my_strategy.py         # exit 1 and the offending lines when the strategy reads the future
+```
+
+A strategy is a Python file with `generate_signals(data)`. `data` is a dict of DataFrames (`data["close"]`,
+`data["open"]`, ... with dates as rows and tickers as columns), and the function returns target weights of the same shape:
+
+```python
+def generate_signals(data):
+    close = data["close"]
+    mom = close / close.shift(20) - 1                     # uses only rows up to t
+    top = mom.rank(axis=1, pct=True) >= 0.9               # rank across tickers, never along time
+    weights = top.astype(float)
+    return weights.div(weights.sum(axis=1), axis=0).fillna(0.0)
+```
+
+The auditor runs the function in a sandbox on a seeded panel with delisted names and IPOs (or your own CSV with
+`--data csv:prices.csv`), then scrambles the future, revives delisted names and delays execution. If any past
+signal changes, the strategy is reading data it could not have had, and the report points at the line.
+vectorbt scripts, backtrader strategies, `strategy(close)` functions and Jupyter notebooks are detected automatically.
+
+```bash
+backtest-auditor "strategies/**/*.py" --fail-on high        # CI gate
+backtest-auditor strategy.py --format sarif --out audit.sarif
+backtest-auditor strategy.py --fix --no-llm                 # deterministic patch of the leak line, shown as a diff
+backtest-auditor strategy.py --report audit.html            # self-contained report
+```
+
+GitHub Action:
+
+```yaml
+- uses: taku629/backtest-auditor@main   # pin a tag or commit SHA
+  with:
+    paths: "strategies/**/*.py"
+    fail-on: high
+```
+
+Details for the Action and the pre-commit hook are in [`docs/ci.md`](https://github.com/taku629/backtest-auditor/blob/main/docs/ci.md). The sandbox uses POSIX
+process limits, so the command runs on Linux and macOS (on Windows, use WSL).
+
+---
+
+## Where it came from
+
+The project started at a hackathon as an agent loop: **LLM agents write the trading strategy. Deterministic tests decide whether it is honest.**
 
 Type a trading idea in plain English ("buy stocks whose 20-day momentum is in the top decile, rebalance weekly").
 A Nemotron **Coder** agent writes the strategy, it runs in a sandbox, and a battery of deterministic tests
@@ -20,7 +70,7 @@ the rest held stocks before they listed or picked a survivor universe. Only one 
 (median Sharpe of the leaky drafts 0.23), so the equity curve would not have given them away. The deterministic audit
 flagged all 25 (our manual review found no false alarm), and Quick fix plus the Nemotron loop repaired 22.
 Caveats: our own prompts, one sample each; leaks were 51% of drafts when the request mentioned a notebook habit
-("fill the gaps", "z-score", "most correlated pair") vs 10% for plain requests. [`bench/WILD.md`](bench/WILD.md), $0.33 total.
+("fill the gaps", "z-score", "most correlated pair") vs 10% for plain requests. [`bench/WILD.md`](https://github.com/taku629/backtest-auditor/blob/main/bench/WILD.md), $0.33 total.
 
 ---
 
@@ -135,13 +185,13 @@ they can differ from the Coder's rewrite (for momentum, the Quick fix turns `shi
 
 ```bash
 python3.11 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-pytest                                   # 323 tests, fully offline
+pip install -e ".[dev,app]"              # or: pip install -r requirements.txt
+pytest                                   # fully offline
 USE_MOCK=1 streamlit run app.py          # offline demo, reproducible
 NEBIUS_API_KEY=... streamlit run app.py  # live Nemotron on Token Factory
 python cli.py "Buy top-decile 20-day momentum, rebalance weekly" --out run.trace.json   # headless
 python cli.py --live --code examples/leaky_momentum.py   # audit your own strategy file
-python audit_cli.py examples/leaky_momentum.py --fix --no-llm --report audit.html   # printable audit report
+backtest-auditor examples/leaky_momentum.py --fix --no-llm --report audit.html   # printable audit report
 ```
 
 Environment variables: `NEBIUS_API_KEY`, `USE_MOCK`, `NEBIUS_BASE_URL`, `CODER_MODEL`, `AUDITOR_MODEL`, `SUMMARIZER_MODEL`, `MAX_LIVE_RUNS_PER_SESSION` (public demo budget, default 5).
@@ -164,7 +214,7 @@ named `peek_next`, a month-end flag built from the trading calendar). Nemotron j
 | LLM-only: Nemotron 3 Super | 88% | 0% | 92% |
 
 Both LLM judges were perfect on the textbook bugs and missed the same subtle pandas traps, which the perturbation test
-catches by experiment. Full table and every wrong verdict with the model's reasoning: [`bench/RESULTS.md`](bench/RESULTS.md).
+catches by experiment. Full table and every wrong verdict with the model's reasoning: [`bench/RESULTS.md`](https://github.com/taku629/backtest-auditor/blob/main/bench/RESULTS.md).
 Rerun offline from the cache with `python -m bench.run_bench` (the live run cost $0.22).
 Caveat: benchmark and auditor were written by the same author on synthetic data; treat it as a set of realistic bug patterns.
 
@@ -247,7 +297,7 @@ The selection rewrites change the strategy to its honest point-in-time version (
 variants (`bench/quickfix_holdout/`, same author; H11 and H13 led to two rule adjustments, see QUICKFIX.md) and
 0 changes on 3 clean ones. The Nemotron loop stays as the fallback for leaks outside the rule list.
 Caveat: the rules are general, not file-specific, but they were written by the LeakBench author with LeakBench in
-view. Details: [`bench/QUICKFIX.md`](bench/QUICKFIX.md)
+view. Details: [`bench/QUICKFIX.md`](https://github.com/taku629/backtest-auditor/blob/main/bench/QUICKFIX.md)
 (`python -m bench.run_quickfix`, offline).
 
 ## Probability of Backtest Overfitting (PBO)
@@ -330,16 +380,18 @@ is extracted with the helpers, constants and imports it uses, and findings point
 
 ## Use it in CI
 
+From a checkout without installing, `python audit_cli.py` takes the same arguments.
+
 ```bash
-python audit_cli.py "strategies/**/*.py"            # exit 1 on look-ahead / survivorship; points at the lines
-python audit_cli.py strategy.py --format sarif --out audit.sarif   # GitHub code scanning annotations
-python audit_cli.py strategy.py --fix               # Quick fix diff (no LLM); falls back to Nemotron with NEBIUS_API_KEY
-python audit_cli.py strategy.py --fix --write --no-llm   # write the deterministic patch to strategy.fixed.py
-python audit_cli.py strategy.py --report audit.html      # self-contained HTML (or .md) audit report
+backtest-auditor "strategies/**/*.py"              # exit 1 on look-ahead / survivorship; points at the lines
+backtest-auditor strategy.py --format sarif --out audit.sarif     # GitHub code scanning annotations
+backtest-auditor strategy.py --fix                 # Quick fix diff (no LLM); falls back to Nemotron with NEBIUS_API_KEY
+backtest-auditor strategy.py --fix --write --no-llm     # write the deterministic patch to strategy.fixed.py
+backtest-auditor strategy.py --report audit.html        # self-contained HTML (or .md) audit report
 ```
 
 GitHub Action: `uses: taku629/backtest-auditor@main` with `paths:` (annotates the offending lines in PRs, uploads SARIF).
-A pre-commit hook (`backtest-auditor`) is in `.pre-commit-hooks.yaml`. Details: [`docs/ci.md`](docs/ci.md).
+A pre-commit hook (`backtest-auditor`) is in `.pre-commit-hooks.yaml`. Details: [`docs/ci.md`](https://github.com/taku629/backtest-auditor/blob/main/docs/ci.md).
 
 ## Real market data
 
@@ -351,21 +403,24 @@ survivor-biased and the audit says so. See `data/real/README.md`.
 ## Repository layout
 
 ```
-app.py                 Streamlit UI
-cli.py                 headless loop
-agents/                config (model routing, pricing), LLM clients (Nebius + Mock), prompts, loop, canned drafts
-audit/                 leak_tests.py (perturbation, survivorship, delay, DSR, report), ast_scan.py, overfitting.py, pbo.py,
-                       localize.py (dynamic leak line), quickfix.py (deterministic repair), report.py (HTML/MD report)
-engine/backtester.py   causal daily backtester and metrics
-sandbox/               runner.py (policy + subprocess), _child.py (restricted executor), adapter_stubs.py
+src/backtest_auditor/  the installable package (`pip install backtest-auditor`)
+  audit_cli.py         CLI entry point `backtest-auditor` (text/markdown/json/SARIF, GitHub annotations)
+  audit/               leak_tests.py (perturbation, survivorship, delay, DSR, report), ast_scan.py, overfitting.py, pbo.py,
+                       localize.py (dynamic leak line), quickfix.py (deterministic repair), report.py (HTML/MD report),
+                       adapters.py (strategy format detection + generate_signals wrapper)
+  engine/backtester.py causal daily backtester and metrics
+  sandbox/             runner.py (policy + subprocess), _child.py (restricted executor), adapter_stubs.py
                        (trusted vectorbt / backtrader stand-ins)
-audit/adapters.py      strategy format detection + generate_signals wrapper
-data/                  synthetic.py (seeded panel), loader.py (CSV)
+  data/                synthetic.py (seeded panel), loader.py (CSV), real.py (bundled sample, checkout only)
+  agents/              optional LLM loop: config, Nebius + Mock clients, prompts, loop (`pip install "backtest-auditor[llm]"`)
+  notebook.py          extracts generate_signals from .ipynb files
+audit_cli.py           runs the CLI from a checkout (used by the Action and the pre-commit hook)
+app.py                 Streamlit demo
+cli.py                 headless agent loop
 bench/                 LeakBench strategies, runners (bench, localize, repair, quickfix, PBO, in-the-wild study),
                        results, Streamlit views
-audit_cli.py           CI entry point (text/markdown/json/SARIF, GitHub annotations)
 action.yml             composite GitHub Action
-tests/                 pytest suite (323 tests)
+tests/                 pytest suite
 ```
 
 ## Limitations

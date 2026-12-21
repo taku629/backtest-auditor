@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-import audit_cli
-from agents.llm import make_llm
-from agents.loop import run_audit_loop
-from agents.mock_strategies import LEAKY
-from audit.report import (code_hash, equity_svg, render_html, render_markdown, report_from_trace,
+from backtest_auditor import audit_cli
+from backtest_auditor.agents.llm import make_llm
+from backtest_auditor.agents.loop import run_audit_loop
+from backtest_auditor.agents.mock_strategies import LEAKY
+from backtest_auditor.audit.report import (code_hash, equity_svg, render_html, render_markdown, report_from_trace,
                           section_from_trace)
 
 ROOT = Path(__file__).resolve().parent.parent

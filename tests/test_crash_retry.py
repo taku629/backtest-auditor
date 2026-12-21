@@ -1,7 +1,7 @@
 """A rewrite that crashes in the sandbox gets one free retry and keeps the original audit findings."""
-from agents.llm import make_llm
-from agents.loop import run_audit_loop
-from data import generate_panel
+from backtest_auditor.agents.llm import make_llm
+from backtest_auditor.agents.loop import run_audit_loop
+from backtest_auditor.data import generate_panel
 
 CRASHING = "import pandas as pd\n\ndef generate_signals(data):\n    raise ValueError('boom')\n"
 

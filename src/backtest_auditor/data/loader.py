@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from data.synthetic import FIELDS
+from backtest_auditor.data.synthetic import FIELDS
 
 
 def load_long_csv(src: str | Path | io.IOBase) -> dict[str, pd.DataFrame]:

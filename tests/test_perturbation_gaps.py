@@ -2,8 +2,8 @@
 import numpy as np
 import pandas as pd
 
-from audit.leak_tests import in_process_executor, perturb_after, run_audit
-from data.synthetic import FIELDS
+from backtest_auditor.audit.leak_tests import in_process_executor, perturb_after, run_audit
+from backtest_auditor.data.synthetic import FIELDS
 
 
 def _cut_with_gone(panel):

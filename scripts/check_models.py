@@ -5,11 +5,11 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
 from openai import OpenAI  # noqa: E402
 
-from agents.config import load_config  # noqa: E402
+from backtest_auditor.agents.config import load_config  # noqa: E402
 
 
 def main() -> int:

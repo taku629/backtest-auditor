@@ -1,7 +1,7 @@
 """Offline smoke test of bench/run_repair.py: MockLLM, 2 leaky strategies, conditions A and B."""
 import json
 
-from agents.llm import MockLLM
+from backtest_auditor.agents.llm import MockLLM
 
 
 class PromptSpy(MockLLM):
@@ -41,7 +41,7 @@ def test_run_repair_offline(small_panel, tmp_path):
     assert all("Dynamic leak localization" in p and '"localized"' in p for p in a_prompts)
     assert not any("Dynamic leak localization" in p or '"localized"' in p for p in b_prompts)
     # Patches are thread-local: outside a condition, the original behaviour is intact.
-    from agents import prompts as P
+    from backtest_auditor.agents import prompts as P
     assert P.localized_hint([]) == ""
     assert set(res["summary"]) == {"A", "B"} and res["mock"] is True
     assert json.loads(out.read_text())["runs"]

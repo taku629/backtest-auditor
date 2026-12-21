@@ -10,7 +10,7 @@ import pytest
 
 from bench.run_bench import (RESULTS_JSON, _cache_key, deterministic_audit, load_strategies, parse_verdict,
                              score, strip_header, write_markdown)
-from sandbox.runner import check_policy
+from backtest_auditor.sandbox.runner import check_policy
 
 STRATEGIES = load_strategies()
 IDS = [s["id"] for s in STRATEGIES]

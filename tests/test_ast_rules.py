@@ -1,8 +1,8 @@
 """Static AST rules for pandas default-axis / labelling traps (all medium = non-blocking hints)."""
 import pytest
 
-from audit.ast_scan import LOOKAHEAD_RULE_IDS, scan_code
-from audit.leak_tests import evaluate_static
+from backtest_auditor.audit.ast_scan import LOOKAHEAD_RULE_IDS, scan_code
+from backtest_auditor.audit.leak_tests import evaluate_static
 from bench.run_bench import load_strategies
 
 

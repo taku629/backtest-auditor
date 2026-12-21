@@ -22,8 +22,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from data.loader import load_long_csv
-from data.synthetic import FIELDS, generate_panel
+from backtest_auditor.data.loader import load_long_csv
+from backtest_auditor.data.synthetic import FIELDS, generate_panel
 
 REAL_DIR = Path(__file__).resolve().parent / "real"
 DATA_FILE = REAL_DIR / "us_equities_2014_2025.csv.gz"

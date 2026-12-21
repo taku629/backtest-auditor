@@ -2,9 +2,9 @@
 import numpy as np
 import pytest
 
-from agents.mock_strategies import CLEAN, LEAKY
-from audit.leak_tests import evaluate_pbo, in_process_executor, run_audit
-from audit.pbo import apply_values, build_grid, combined_module, compute_pbo, cscv, find_params
+from backtest_auditor.agents.mock_strategies import CLEAN, LEAKY
+from backtest_auditor.audit.leak_tests import evaluate_pbo, in_process_executor, run_audit
+from backtest_auditor.audit.pbo import apply_values, build_grid, combined_module, compute_pbo, cscv, find_params
 
 NOISE_MINED = '''import numpy as np
 import pandas as pd
@@ -83,7 +83,7 @@ def test_grid_and_rewrite_keep_min_periods_valid():
 
 
 def test_combined_module_compiles_and_passes_policy():
-    from sandbox.runner import check_policy
+    from backtest_auditor.sandbox.runner import check_policy
     src = combined_module([CLEAN["momentum"], CLEAN["lowvol"]])
     assert src is not None and check_policy(src) == []
 

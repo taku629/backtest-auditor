@@ -23,6 +23,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
 
 BENCH_DIR = Path(__file__).resolve().parent
 OUT_MD = BENCH_DIR / "QUICKFIX.md"
@@ -37,9 +39,9 @@ def load_holdout() -> list[dict]:
 
 
 def run_one(s: dict, data: dict) -> dict:
-    from audit.leak_tests import run_audit
-    from audit.quickfix import quick_fix
-    from sandbox.runner import SandboxError, SandboxExecutor
+    from backtest_auditor.audit.leak_tests import run_audit
+    from backtest_auditor.audit.quickfix import quick_fix
+    from backtest_auditor.sandbox.runner import SandboxError, SandboxExecutor
 
     code = s["stripped"]
     t0 = time.time()
@@ -214,7 +216,7 @@ def run(only: list[str] | None = None, log=print) -> dict:
     from bench.run_bench import load_strategies
     import pandas as pd
 
-    from data.synthetic import generate_panel
+    from backtest_auditor.data.synthetic import generate_panel
 
     data = generate_panel(seed=51)   # same panel as bench/run_repair.py
     strategies = load_strategies() + load_holdout()

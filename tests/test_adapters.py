@@ -8,10 +8,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from audit.adapters import WRAPPER_MARK, AdapterError, adapt, detect
-from audit.leak_tests import run_audit
-from sandbox import adapter_stubs as stubs
-from sandbox.runner import SandboxExecutor, check_policy, run_strategy
+from backtest_auditor.audit.adapters import WRAPPER_MARK, AdapterError, adapt, detect
+from backtest_auditor.audit.leak_tests import run_audit
+from backtest_auditor.sandbox import adapter_stubs as stubs
+from backtest_auditor.sandbox.runner import SandboxExecutor, check_policy, run_strategy
 
 ROOT = Path(__file__).resolve().parent.parent
 EX = ROOT / "examples"
@@ -195,7 +195,7 @@ def test_backtrader_unsupported_fails_clearly(small_panel, call, msg):
 
 
 def test_backtrader_static_rule_and_examples():
-    from audit.ast_scan import scan_code
+    from backtest_auditor.audit.ast_scan import scan_code
     leaky = [f for f in scan_code(_code("backtrader_leaky.py")) if f.rule == "future_bar_index"]
     assert leaky and leaky[0].severity == "critical"
     assert not [f for f in scan_code(_code("backtrader_clean.py")) if f.rule == "future_bar_index"]
@@ -231,7 +231,7 @@ def test_backtrader_replay_speed_full_panel(panel):
 
 
 def test_quick_fix_backtrader_leak(panel):
-    from audit.quickfix import quick_fix
+    from backtest_auditor.audit.quickfix import quick_fix
     a = adapt(_code("backtrader_leaky.py"))
     qf = quick_fix(a.code, panel)
     assert qf["status"] == "fixed" and qf["rule"] == "future_bar_index"
@@ -241,7 +241,7 @@ def test_quick_fix_backtrader_leak(panel):
 
 # ------------------------------------------------------------------------------------------- CLI
 def test_cli_auto_detect_json(tmp_path, capsys):
-    import audit_cli
+    from backtest_auditor import audit_cli
     rc = audit_cli.main([str(EX / "vectorbt_leaky.py"), str(EX / "backtrader_clean.py"), "--format", "json",
                          "--no-pbo"])
     out = json.loads(capsys.readouterr().out)
@@ -253,15 +253,15 @@ def test_cli_auto_detect_json(tmp_path, capsys):
 
 
 def test_cli_forced_wrong_format(capsys):
-    import audit_cli
+    from backtest_auditor import audit_cli
     rc = audit_cli.main([str(EX / "vectorbt_clean.py"), "--strategy-format", "backtrader", "--no-pbo"])
     assert rc == 1 and "Could not adapt" in capsys.readouterr().out
 
 
 def test_agent_loop_on_adapted_backtrader(panel):
     """The app path: pasted backtrader code -> adapter wrapper -> loop; Quick fix repairs it without an LLM."""
-    from agents.llm import make_llm
-    from agents.loop import run_audit_loop
+    from backtest_auditor.agents.llm import make_llm
+    from backtest_auditor.agents.loop import run_audit_loop
     a = adapt(_code("backtrader_leaky.py"))
     trace = run_audit_loop("SMA trend filter", panel, make_llm(mock=True), max_iters=3, initial_code=a.code,
                            summarize=False, quick_fix=True)

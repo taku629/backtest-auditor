@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from engine import BacktestConfig, run_backtest
+from backtest_auditor.engine import BacktestConfig, run_backtest
 
 
 def _flat(data, value=0.0):
