@@ -140,6 +140,7 @@ def scan_code(code: str) -> list[Finding]:
                     f"Use a trailing estimate (.rolling(n).{attr}() or .expanding().{attr}()) "
                     f"or a cross-sectional one (axis=1)."))
     out += _pandas_trap_rules(tree, snip)
+    out += _scaler_rules(tree, snip)
     out += future_bar_rules(tree, snip)
     # The generic full_sample_statistic finding is kept next to the more specific rules on purpose:
     # downstream tools (audit_cli suspect-line mapping) key on it.
@@ -159,7 +160,7 @@ def scan_code(code: str) -> list[Finding]:
 LOOKAHEAD_RULE_IDS = {"negative_shift", "negative_pct_change", "negative_diff", "centered_window", "backward_fill",
                       "interpolation", "full_sample_statistic", "survivor_universe", "time_axis_rank",
                       "time_axis_demean", "full_sample_imputation", "resample_start_label", "period_transform",
-                      "reversed_time_window", "pooled_quantile", "future_bar_index"}
+                      "reversed_time_window", "pooled_quantile", "future_bar_index", "full_sample_scaler"}
 
 ROW_AXIS = (0, "index", "rows")
 COL_AXIS = (1, "columns")
@@ -457,4 +458,66 @@ def future_bar_rules(tree: ast.Module, snip) -> list[Finding]:
                     f"backtrader line index {what} reads {k} bar(s) AHEAD ([0] is the current bar, [-1] the "
                     f"previous one); with preloaded data backtrader returns the future value.",
                     "Use [0] (current bar) or negative indices ([-1], [-2]) only."))
+    return out
+
+
+# ----------------------------------------------------------------------------
+# scikit-learn scalers fitted on the whole history
+# ----------------------------------------------------------------------------
+SCALER_CLASSES = {"MinMaxScaler", "StandardScaler", "RobustScaler", "MaxAbsScaler", "QuantileTransformer",
+                  "PowerTransformer"}
+SCALE_FUNCS = {"minmax_scale", "scale", "robust_scale", "maxabs_scale", "quantile_transform", "power_transform"}
+
+
+def _callee_name(call: ast.Call) -> str | None:
+    f = call.func
+    if isinstance(f, ast.Name):
+        return f.id
+    if isinstance(f, ast.Attribute):
+        return f.attr
+    return None
+
+
+def _module_is_preprocessing(node: ast.AST) -> bool:
+    """preprocessing.scale(...) or sklearn.preprocessing.scale(...)."""
+    return (isinstance(node, ast.Name) and node.id == "preprocessing") or \
+        (isinstance(node, ast.Attribute) and node.attr == "preprocessing")
+
+
+def _sliced(arg: ast.AST | None) -> bool:
+    """x[:n], x.iloc[:n], x.loc[a:b] ... a fit on an explicit window is a training-window fit, not a leak."""
+    while isinstance(arg, ast.Attribute):  # x[:n].values
+        arg = arg.value
+    return isinstance(arg, ast.Subscript) and isinstance(arg.slice, ast.Slice)
+
+
+def _scaler_rules(tree: ast.AST, snip) -> list[Finding]:
+    scalers: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) \
+                and _callee_name(node.value) in SCALER_CLASSES:
+            scalers |= {t.id for t in node.targets if isinstance(t, ast.Name)}
+    out: list[Finding] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = _callee_name(node)
+        first = node.args[0] if node.args else None
+        if isinstance(node.func, ast.Attribute) and name in ("fit_transform", "fit"):
+            recv = node.func.value
+            is_scaler = (isinstance(recv, ast.Name) and recv.id in scalers) or \
+                (isinstance(recv, ast.Call) and _callee_name(recv) in SCALER_CLASSES)
+            if is_scaler and first is not None and not _sliced(first):
+                out.append(Finding(
+                    "full_sample_scaler", node.lineno, snip(node), "medium",
+                    f"A scikit-learn scaler .{name}() on the whole series learns its min/max/mean from "
+                    f"future rows too.",
+                    "Scale with a trailing window (e.g. (x - x.rolling(n).min()) / "
+                    "(x.rolling(n).max() - x.rolling(n).min())), or fit only on a past training slice."))
+        elif name in SCALE_FUNCS and first is not None and not _sliced(first) \
+                and (isinstance(node.func, ast.Name) or _module_is_preprocessing(node.func.value)):
+            out.append(Finding(
+                "full_sample_scaler", node.lineno, snip(node), "medium",
+                f"{name}() rescales using statistics of the whole series, including future rows.",
+                "Use a trailing window, or fit a scaler on a past training slice only."))
     return out

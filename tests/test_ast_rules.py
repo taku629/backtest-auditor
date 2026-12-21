@@ -129,3 +129,42 @@ def test_clean_bench_strategies_get_no_new_hints(sid):
 ])
 def test_leaky_bench_strategies_get_hint(sid, rule):
     assert rule in rules(STRATS[sid]["code"])
+
+
+
+SCALER_CASES = [
+    ("from sklearn import preprocessing\nsc = preprocessing.MinMaxScaler()\nx = sc.fit_transform(df[['a']])",
+     "from sklearn import preprocessing\nsc = preprocessing.MinMaxScaler()\nx = sc.fit_transform(df[['a']][:500])"),
+    ("from sklearn.preprocessing import StandardScaler\nz = StandardScaler().fit_transform(X)",
+     "from sklearn.preprocessing import StandardScaler\nsc = StandardScaler().fit(X.iloc[:250])\nz = sc.transform(X)"),
+    ("from sklearn.preprocessing import minmax_scale\nz = minmax_scale(close)",
+     "from sklearn.preprocessing import minmax_scale\nz = minmax_scale(close[:100])"),
+    ("from sklearn import preprocessing\nz = preprocessing.scale(close)",
+     "z = df.scale(close)"),
+    ("from sklearn.preprocessing import RobustScaler\nr = RobustScaler()\nr.fit(X)",
+     "model = LinearRegression()\nmodel.fit(X, y)"),
+]
+
+
+@pytest.mark.parametrize("pos,neg", SCALER_CASES)
+def test_full_sample_scaler(pos, neg):
+    assert "full_sample_scaler" in rules(pos)
+    assert "full_sample_scaler" not in rules(neg)
+    f = next(f for f in scan_code(pos) if f.rule == "full_sample_scaler")
+    assert f.severity == "medium" and f.fix
+    assert "full_sample_scaler" in LOOKAHEAD_RULE_IDS
+
+
+def test_freqtrade_style_normalisation():
+    """Shape of the freqtrade 'spot the lookahead' quiz strategy that used MinMaxScaler."""
+    code = """
+from sklearn import preprocessing
+def populate_indicators(dataframe):
+    x = dataframe[['wt']].values
+    min_max_scaler = preprocessing.MinMaxScaler()
+    x_scaled = min_max_scaler.fit_transform(x)
+    dataframe['wt_n'] = x_scaled
+    return dataframe
+"""
+    hits = [f for f in scan_code(code) if f.rule == "full_sample_scaler"]
+    assert [f.line for f in hits] == [6]
