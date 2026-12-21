@@ -10,11 +10,11 @@ import time
 from dataclasses import asdict, dataclass, field
 from typing import Callable
 
-from backtest_auditor.agents import prompts as P
-from backtest_auditor.agents.config import estimate_cost
-from backtest_auditor.agents.llm import LLMResponse, extract_code
-from backtest_auditor.audit.leak_tests import run_audit
-from backtest_auditor.sandbox.runner import SandboxError, SandboxExecutor, check_policy
+from backtest_leak_auditor.agents import prompts as P
+from backtest_leak_auditor.agents.config import estimate_cost
+from backtest_leak_auditor.agents.llm import LLMResponse, extract_code
+from backtest_leak_auditor.audit.leak_tests import run_audit
+from backtest_leak_auditor.sandbox.runner import SandboxError, SandboxExecutor, check_policy
 
 Event = dict
 OnEvent = Callable[[Event], None]
@@ -88,7 +88,7 @@ def _record(trace: RunTrace, it: Iteration | None, resp: LLMResponse, step: str)
 def _try_quick_fix(trace: RunTrace, it: Iteration, rep, data: dict, i: int, cost_bps: float,
                    sandbox_timeout: float, emit, pbo: bool = True) -> Iteration | None:
     """Run audit/quickfix.py on a failing iteration; on success append the patched iteration (clean)."""
-    from backtest_auditor.audit.quickfix import public, quick_fix
+    from backtest_leak_auditor.audit.quickfix import public, quick_fix
 
     emit({"type": "quickfix_start", "iteration": i})
     t0 = time.time()
@@ -103,7 +103,7 @@ def _try_quick_fix(trace: RunTrace, it: Iteration, rep, data: dict, i: int, cost
         return None
     new = Iteration(i + 1, qf["code"], source="quick_fix", quick_fix=public(qf) | {"code": None})
     if pbo and rep2.clean:  # the Quick fix re-audit skips PBO for speed; add it for the accepted patch
-        from backtest_auditor.audit.leak_tests import evaluate_pbo
+        from backtest_leak_auditor.audit.leak_tests import evaluate_pbo
         rep2.tests.append(evaluate_pbo(qf["code"], data, cost_bps=cost_bps, timeout=sandbox_timeout))
     rd = rep2.to_dict()
     new.tests, new.metrics, new.metrics_lag2 = rd["tests"], rd["metrics"], rd["metrics_lag2"]

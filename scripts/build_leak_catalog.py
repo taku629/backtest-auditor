@@ -87,13 +87,13 @@ def build() -> str:
         "",
         f"The {len(entries)} leaky strategies in LeakBench, one per bug pattern. Each looks like ordinary research "
         "code and none of them crashes. For each one: the line that leaks, which tests caught it, and the "
-        "deterministic patch that `backtest-auditor --fix --no-llm` proposes.",
+        "deterministic patch that `backtest-leak-auditor --fix --no-llm` proposes.",
         "",
         "Sharpe ratios are after costs on the seeded synthetic panel (seed 51). Some leaks inflate the result a lot, "
         "others barely move it or even lower it, which is why the equity curve alone does not reveal them. The Quick fix rules were written alongside LeakBench, so the fix rate here is "
         "in-sample; see [`bench/QUICKFIX.md`](../bench/QUICKFIX.md) for the held-out variants.",
         "",
-        "To check your own code: `backtest-auditor my_strategy.py`.",
+        "To check your own code: `backtest-leak-auditor my_strategy.py`.",
         "",
     ]
     grouped: dict[str, list] = {}

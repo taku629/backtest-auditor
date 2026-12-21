@@ -5,10 +5,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from backtest_auditor.agents.mock_strategies import CLEAN
-from backtest_auditor.audit.leak_tests import in_process_executor, run_audit
-from backtest_auditor.data import FIELDS, available_universes, listing_table, load_real_panel
-from backtest_auditor.data.real import DATA_FILE, IPO_TICKERS, REAL_TICKERS
+from backtest_leak_auditor.agents.mock_strategies import CLEAN
+from backtest_leak_auditor.audit.leak_tests import in_process_executor, run_audit
+from backtest_leak_auditor.data import FIELDS, available_universes, listing_table, load_real_panel
+from backtest_leak_auditor.data.real import DATA_FILE, IPO_TICKERS, REAL_TICKERS
 
 
 @pytest.fixture(scope="module")

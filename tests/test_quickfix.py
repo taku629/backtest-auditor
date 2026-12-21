@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from backtest_auditor.audit.quickfix import _over_corrected, generate_candidates, quick_fix, unified_diff
+from backtest_leak_auditor.audit.quickfix import _over_corrected, generate_candidates, quick_fix, unified_diff
 
 ROOT = Path(__file__).resolve().parent.parent
 STRATS = ROOT / "bench" / "strategies"
@@ -114,7 +114,7 @@ def test_full_sample_fit_rewrite_is_expanding_ols():
 
 
 def test_fit_helper_goes_above_an_adapter_wrapper():
-    from backtest_auditor.audit.adapters import WRAPPER_MARK
+    from backtest_leak_auditor.audit.adapters import WRAPPER_MARK
     code = _body("c = data['close']", "x = np.arange(len(c), dtype=float)", "b, a = np.polyfit(x, x, 1)",
                  "return c") + "\n\n" + WRAPPER_MARK + "\nimport bta_adapter\n"
     new = generate_candidates(code, [8])[0].code
@@ -149,7 +149,7 @@ def _fn(code: str):
 
 
 def _factory(code):
-    from backtest_auditor.audit.leak_tests import in_process_executor
+    from backtest_leak_auditor.audit.leak_tests import in_process_executor
     return in_process_executor(_fn(code))
 
 
@@ -172,7 +172,7 @@ def test_fixes_negative_shift_in_process(small_panel):
 
 
 def test_candidate_that_goes_to_cash_is_rejected(small_panel):
-    from backtest_auditor.audit.leak_tests import in_process_executor
+    from backtest_leak_auditor.audit.leak_tests import in_process_executor
 
     def factory(code):
         if code == LEAKY_SHIFT:
@@ -223,8 +223,8 @@ def test_leakbench_selection_and_regression_leaks_are_fixed(panel, name, rule):
 
 # ---------------------------------------------------------------- loop wiring
 def test_loop_uses_quick_fix_before_the_llm(small_panel):
-    from backtest_auditor.agents.llm import MockLLM
-    from backtest_auditor.agents.loop import run_audit_loop
+    from backtest_leak_auditor.agents.llm import MockLLM
+    from backtest_leak_auditor.agents.loop import run_audit_loop
 
     tr = run_audit_loop("momentum", small_panel, MockLLM(), max_iters=3, summarize=False, initial_code=LEAKY_SHIFT)
     assert tr.final_status == "clean" and len(tr.iterations) == 2
@@ -237,8 +237,8 @@ def test_loop_uses_quick_fix_before_the_llm(small_panel):
 
 
 def test_loop_quick_fix_can_be_disabled(small_panel):
-    from backtest_auditor.agents.llm import MockLLM
-    from backtest_auditor.agents.loop import run_audit_loop
+    from backtest_leak_auditor.agents.llm import MockLLM
+    from backtest_leak_auditor.agents.loop import run_audit_loop
 
     tr = run_audit_loop("momentum", small_panel, MockLLM(), max_iters=3, summarize=False, initial_code=LEAKY_SHIFT,
                         quick_fix=False)
@@ -247,8 +247,8 @@ def test_loop_quick_fix_can_be_disabled(small_panel):
 
 
 def test_loop_falls_back_to_llm_when_no_candidate_passes(small_panel):
-    from backtest_auditor.agents.llm import MockLLM
-    from backtest_auditor.agents.loop import run_audit_loop
+    from backtest_leak_auditor.agents.llm import MockLLM
+    from backtest_leak_auditor.agents.loop import run_audit_loop
 
     tr = run_audit_loop("momentum above a percentile threshold", small_panel, MockLLM(), max_iters=2,
                         summarize=False, initial_code=NO_RULE)
@@ -276,8 +276,8 @@ def test_quickfix_results_file_is_consistent():
 
 
 def test_mock_demo_momentum_is_repaired_without_llm(panel):
-    from backtest_auditor.agents.llm import MockLLM
-    from backtest_auditor.agents.loop import run_audit_loop
+    from backtest_leak_auditor.agents.llm import MockLLM
+    from backtest_leak_auditor.agents.loop import run_audit_loop
 
     events = []
     tr = run_audit_loop("Buy top-decile 20-day momentum, rebalance weekly", panel, MockLLM(), max_iters=4,
@@ -305,7 +305,7 @@ def generate_signals(data):
 
 def test_quick_fix_masks_weight_before_listing(small_panel):
     """Seen in the in-the-wild study: NaN scores filled with -inf still get ranked, so unlisted names are bought."""
-    from backtest_auditor.audit.quickfix import generate_candidates, quick_fix
+    from backtest_leak_auditor.audit.quickfix import generate_candidates, quick_fix
     cands = generate_candidates(PRE_LISTING, [], mask_unlisted=True)
     assert cands and cands[0].rule == "mask_unlisted"
     assert 'weights).where(data["close"].notna(), 0.0)' in cands[0].code
@@ -318,7 +318,7 @@ def test_quick_fix_masks_weight_before_listing(small_panel):
 
 def test_lag_fallback_skips_ticker_indexed_results():
     """Lagging a corr()/mean() result shifts values between tickers: never offered as a fix."""
-    from backtest_auditor.audit.quickfix import generate_candidates
+    from backtest_leak_auditor.audit.quickfix import generate_candidates
     code = ("def generate_signals(data):\n    r = data['close'].pct_change()\n    corr = r.corr()\n"
             "    m = r.mean()\n    s = r.mean(axis=1)\n    return r * 0 + corr.iloc[0, 1] + m.iloc[0]\n")
     assert generate_candidates(code, [], fallback_lines=[3]) == []

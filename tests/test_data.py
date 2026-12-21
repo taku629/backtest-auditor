@@ -1,6 +1,6 @@
 import numpy as np
 
-from backtest_auditor.data import FIELDS, generate_panel, listing_table, load_long_csv
+from backtest_leak_auditor.data import FIELDS, generate_panel, listing_table, load_long_csv
 
 
 def test_deterministic():

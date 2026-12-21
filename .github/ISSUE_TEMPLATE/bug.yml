@@ -18,4 +18,4 @@ body:
   - type: input
     id: version
     attributes:
-      label: Version (backtest-auditor --version), Python version and OS
+      label: Version (backtest-leak-auditor --version), Python version and OS

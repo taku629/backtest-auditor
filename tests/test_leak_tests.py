@@ -1,11 +1,11 @@
 import pandas as pd
 import pytest
 
-from backtest_auditor.agents.mock_strategies import CLEAN, LEAKY
-from backtest_auditor.audit.ast_scan import scan_code
-from backtest_auditor.audit.leak_tests import in_process_executor, run_audit
-from backtest_auditor.audit.overfitting import deflated_sharpe, expected_max_sharpe
-from backtest_auditor.sandbox.runner import SandboxExecutor
+from backtest_leak_auditor.agents.mock_strategies import CLEAN, LEAKY
+from backtest_leak_auditor.audit.ast_scan import scan_code
+from backtest_leak_auditor.audit.leak_tests import in_process_executor, run_audit
+from backtest_leak_auditor.audit.overfitting import deflated_sharpe, expected_max_sharpe
+from backtest_leak_auditor.sandbox.runner import SandboxExecutor
 
 
 def _fn(code):

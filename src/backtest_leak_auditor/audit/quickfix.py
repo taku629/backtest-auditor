@@ -51,7 +51,7 @@ import difflib
 import time
 from dataclasses import dataclass, field
 
-from backtest_auditor.audit.ast_scan import (COL_AXIS, LOOKAHEAD_RULE_IDS, ROW_AXIS, START_ANCHORED, _axis_of, _chain_names,
+from backtest_leak_auditor.audit.ast_scan import (COL_AXIS, LOOKAHEAD_RULE_IDS, ROW_AXIS, START_ANCHORED, _axis_of, _chain_names,
                             _const, _is_reversal, _kw, _neg_const, _pooled_panel, _reversed_parity, scan_code)
 
 MIN_GROSS = 0.05            # same over-correction threshold as bench/run_repair.py (TRIVIAL_GROSS)
@@ -106,7 +106,7 @@ def _apply(code: str, edits: list[tuple[ast.AST, str]]) -> str:
     out = b.decode("utf-8")
     if not suffix:
         return out
-    from backtest_auditor.audit.adapters import WRAPPER_MARK   # keep helpers above an adapter wrapper (stripped from fixes)
+    from backtest_leak_auditor.audit.adapters import WRAPPER_MARK   # keep helpers above an adapter wrapper (stripped from fixes)
     i = out.find("\n\n" + WRAPPER_MARK)
     if i >= 0:
         return out[:i].rstrip("\n") + "\n" + suffix + out[i:]
@@ -500,7 +500,7 @@ def _gen_survivor(tree, stmt, ctx):
 
 def _gen_future_bar(tree, stmt, ctx):
     """backtrader (audit/adapters.py): a positive line index reads the next bar -> read the current bar."""
-    from backtest_auditor.audit.ast_scan import _pos_int, _rooted_at_self
+    from backtest_leak_auditor.audit.ast_scan import _pos_int, _rooted_at_self
     edits = []
     for n in _nodes_in(stmt):
         if isinstance(n, ast.Subscript) and _rooted_at_self(n.value) and _pos_int(n.slice) > 0 and not (
@@ -949,8 +949,8 @@ def quick_fix(code: str, data: dict, *, report=None, seed: int = 7, n_cuts: int 
     cost_usd}`` with status ``fixed`` | ``not_needed`` | ``no_candidate`` | ``failed``; when fixed, also
     ``report``: the accepted candidate's ``AuditReport`` (not JSON-serialisable; use ``public(result)``).
     """
-    from backtest_auditor.audit.leak_tests import run_audit
-    from backtest_auditor.sandbox.runner import SandboxError, SandboxExecutor, check_policy
+    from backtest_leak_auditor.audit.leak_tests import run_audit
+    from backtest_leak_auditor.sandbox.runner import SandboxError, SandboxExecutor, check_policy
 
     t0 = time.time()
     make = executor_factory or (lambda c: SandboxExecutor(c, timeout))
