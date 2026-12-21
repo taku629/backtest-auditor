@@ -76,6 +76,66 @@ examples/leaky_momentum.py  ->  FAIL  (3 test(s) at or above 'high')
 Summary: 0/1 file(s) passed (fail-on: high).
 ```
 
+## JSON output
+
+Pass `--format json` to emit a machine-readable report (rendered by `render_json` and `FileResult.to_dict` in `src/backtest_leak_auditor/audit_cli.py`).
+
+### Top-level fields
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `tool` | string | Tool name (`TOOL_NAME`). |
+| `version` | string | Tool version (`TOOL_VERSION`). |
+| `data` | string | Data panel description (e.g. synthetic panel summary or CSV path). |
+| `fail_on` | string | Threshold passed via `--fail-on` (`critical`, `high`, or `warning`). |
+| `passed` | boolean | `true` when no file fails at or above `fail_on`. |
+| `files` | array | One object per audited file (fields below). |
+
+### Per-file fields (`files[]`)
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `path` | string | Audited file path. |
+| `passed` | boolean | `true` when this file has no failures at or above `fail_on`. |
+| `error` | string \| null | Sandbox or extraction error message, or `null` on a normal run. |
+| `def_line` | integer \| null | Line number where the strategy function is defined. |
+| `metrics` | object | Summary backtest metrics (`sharpe`, `cagr`, `max_dd`, `turnover`, etc.). |
+| `tests` | array | One object per audit test (`name`, `severity`, `passed`, `message`, `evidence`, `fix`, etc.). |
+| `static_findings` | array | AST scan findings (`rule`, `severity`, `line`, `code`, `message`, `fix`, etc.). |
+| `seconds` | number | Elapsed audit duration in seconds (rounded to 3 decimals). |
+| `adapter` | string *(optional)* | Detected adapter name (included when set). |
+| `fixed_path` / `fix_status` | string *(optional)* | Included when `--fix` produced a fix attempt. |
+| `quick_fix` | object *(optional)* | Quick-fix metadata excluding raw `code` (included when present). |
+| `notebook` | object *(optional)* | Notebook metadata plus `extracted_code` (included for `.ipynb` files). |
+
+### Example
+
+```json
+{
+  "tool": "Backtest Auditor",
+  "version": "0.2.0",
+  "data": "synthetic (50 tickers, 1512 dates, 2019-01-02..2024-10-17)",
+  "fail_on": "high",
+  "passed": false,
+  "files": [
+    {
+      "path": "examples/leaky_momentum.py",
+      "passed": false,
+      "error": null,
+      "def_line": 8,
+      "metrics": { "sharpe": 6.63, "cagr": 5.4524 },
+      "tests": [
+        { "name": "future_perturbation", "severity": "critical", "passed": false }
+      ],
+      "static_findings": [
+        { "rule": "negative_shift", "severity": "critical", "line": 11 }
+      ],
+      "seconds": 1.234
+    }
+  ]
+}
+```
+
 ## Jupyter notebooks
 
 `.ipynb` files (and globs such as `"research/**/*.ipynb"`) are audited directly; `.ipynb_checkpoints/` is skipped.
