@@ -296,7 +296,7 @@ def variant_label(params: list[Param], values: list[float]) -> str:
 
 
 def run_variants_sandbox(codes: list[str], data: dict, timeout: float) -> list[pd.DataFrame | None]:
-    from backtest_auditor.sandbox.runner import run_strategy
+    from backtest_leak_auditor.sandbox.runner import run_strategy
     src = combined_module(codes)
     if src is not None:
         res = run_strategy(src, [data] * len(codes), timeout=timeout,
@@ -319,7 +319,7 @@ def compute_pbo(code: str, data: dict, *, cost_bps: float = 10.0, execution: str
                 param_grid: dict[str, list[float]] | None = None) -> dict:
     """PBO of tuning the strategy's own parameters. ``runner(codes, data) -> list of weight frames`` defaults
     to the sandbox. ``param_grid`` ({name: [values]}) overrides the automatic grid for explicit parameters."""
-    from backtest_auditor.engine.backtester import BacktestConfig, run_backtest
+    from backtest_leak_auditor.engine.backtester import BacktestConfig, run_backtest
 
     t0 = time.time()
     try:

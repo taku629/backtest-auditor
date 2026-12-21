@@ -95,7 +95,7 @@ _PATCHED = {"done": False}
 
 def _install_condition_patches() -> None:
     """Wrap agents.prompts.localized_hint / compact_tests once; behaviour depends on the thread's condition."""
-    from backtest_auditor.agents import prompts as P
+    from backtest_leak_auditor.agents import prompts as P
 
     with _PATCH_LOCK:
         if _PATCHED["done"]:
@@ -182,8 +182,8 @@ class CachedBudgetLLM:
         return hashlib.sha256(blob.encode()).hexdigest()[:32]
 
     def chat(self, role: str, messages: list[dict], context: dict | None = None):
-        from backtest_auditor.agents.config import estimate_cost
-        from backtest_auditor.agents.llm import LLMResponse
+        from backtest_leak_auditor.agents.config import estimate_cost
+        from backtest_leak_auditor.agents.llm import LLMResponse
 
         k = self.key(role, messages)
         if self.use_cache:
@@ -246,7 +246,7 @@ def mentions_line(text: str, loc: dict | None) -> bool | None:
 
 def run_one(strategy: dict, cond: str, data: dict, llm: CachedBudgetLLM, max_iters: int = MAX_ITERS,
             replicate: int = 0) -> dict:
-    from backtest_auditor.agents.loop import run_audit_loop
+    from backtest_leak_auditor.agents.loop import run_audit_loop
 
     hyp = HYPOTHESES.get(strategy["id"]) or strategy.get("hypothesis") or strategy["id"]
     llm.tag.strategy, llm.tag.condition, llm.tag.fresh, llm.tag.cached = strategy["id"], cond, 0.0, 0
@@ -320,11 +320,11 @@ def run_repair(*, only: list[str] | None = None, conditions: tuple[str, ...] = (
     """Run (strategy x condition) repairs; merges into ``results_path`` (keyed by id+condition) when given."""
     from concurrent.futures import ThreadPoolExecutor
 
-    from backtest_auditor.agents.llm import make_llm
+    from backtest_leak_auditor.agents.llm import make_llm
 
     log = print if verbose else (lambda *a, **k: None)
     if data is None:
-        from backtest_auditor.data import generate_panel
+        from backtest_leak_auditor.data import generate_panel
         data = generate_panel(seed=51)
     inner = llm or make_llm(mock=mock)
     wrapped = CachedBudgetLLM(inner, cache_path=cache_path, spend_path=spend_path, budget=budget)

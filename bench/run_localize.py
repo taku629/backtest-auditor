@@ -59,10 +59,10 @@ STATIC_BLIND = {"L17", "L18", "L19", "L22"}
 
 
 def run(leaky_only: bool = False, log=print, only: list[str] | None = None) -> dict:
-    from backtest_auditor.audit.leak_tests import run_audit
-    from backtest_auditor.audit.localize import localize_leak
-    from backtest_auditor.data.synthetic import generate_panel
-    from backtest_auditor.sandbox.runner import SandboxExecutor
+    from backtest_leak_auditor.audit.leak_tests import run_audit
+    from backtest_leak_auditor.audit.localize import localize_leak
+    from backtest_leak_auditor.data.synthetic import generate_panel
+    from backtest_leak_auditor.sandbox.runner import SandboxExecutor
 
     data = generate_panel()
     idx = data["close"].index
