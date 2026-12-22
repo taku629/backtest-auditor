@@ -23,6 +23,16 @@ candles that come after it.
 | Shifting by a negative period | `dataframe["close"].shift(-1)` | `negative_shift` |
 | Filling gaps from later rows | `.bfill()`, `fillna(method="bfill")`, `interpolate()` | `backward_fill`, `interpolation` |
 | Centred rolling windows | `rolling(20, center=True)` | `centered_window` |
+| An absolute row inside a `populate_*` function | `dataframe["close"].iloc[-1]` | `absolute_position` |
+| Resampling to a longer timeframe with the default start label | `dataframe.resample("1h").last()` | `resample_start_label` |
+| A plain merge inside a `populate_*` function | `dataframe.merge(informative, on="date")` | `plain_merge` |
+
+Together these cover the look-ahead items in freqtrade's own
+[common mistakes list](https://www.freqtrade.io/en/stable/strategy-customization/): negative shifts, absolute
+`iloc` positions in `populate_*` functions, whole-column statistics, `.resample('1h')` without `label='right'`, and
+`.merge()` of a longer timeframe instead of the informative pair helpers. `absolute_position` is checked only inside
+`populate_*` functions, because freqtrade says absolute indexing is safe in callbacks. `plain_merge` cannot see the
+timeframes, so it is a medium hint: a merge of same-timeframe data is fine.
 
 On [freqtrade-strategies](https://github.com/freqtrade/freqtrade-strategies) it flags all four strategies in the
 `user_data/strategies/lookahead_bias/` practice folder, at the code the folder's README points to, and nothing in

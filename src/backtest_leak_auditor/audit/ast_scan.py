@@ -141,6 +141,7 @@ def scan_code(code: str) -> list[Finding]:
                     f"or a cross-sectional one (axis=1)."))
     out += _pandas_trap_rules(tree, snip)
     out += _scaler_rules(tree, snip)
+    out += _freqtrade_rules(tree, snip)
     out += future_bar_rules(tree, snip)
     # The generic full_sample_statistic finding is kept next to the more specific rules on purpose:
     # downstream tools (audit_cli suspect-line mapping) key on it.
@@ -160,13 +161,15 @@ def scan_code(code: str) -> list[Finding]:
 LOOKAHEAD_RULE_IDS = {"negative_shift", "negative_pct_change", "negative_diff", "centered_window", "backward_fill",
                       "interpolation", "full_sample_statistic", "survivor_universe", "time_axis_rank",
                       "time_axis_demean", "full_sample_imputation", "resample_start_label", "period_transform",
-                      "reversed_time_window", "pooled_quantile", "future_bar_index", "full_sample_scaler"}
+                      "reversed_time_window", "pooled_quantile", "future_bar_index", "full_sample_scaler",
+                      "absolute_position", "plain_merge"}
 
 ROW_AXIS = (0, "index", "rows")
 COL_AXIS = (1, "columns")
 REDUCERS = {"mean", "std", "median", "var"}
 TIME_WINDOWS = {"rolling", "expanding", "ewm", "groupby", "resample"}
 START_ANCHORED = re.compile(r"^\d*(MS|BMS|SMS|(B?(QS|AS|YS))(-[A-Z]{3})?)$")
+INTRADAY_RULE = re.compile(r"^\d*(min|T|h|H|s|S)$")   # left-labelled by default, like the start-anchored rules
 RESAMPLE_AGGS = {"last", "max", "min", "mean", "median", "sum", "std", "var", "ohlc", "nunique", "count", "prod",
                  "quantile"}
 PERIOD_AGGS = {"last", "max", "min", "mean", "median", "sum", "std", "var", "nunique", "count", "prod", "idxmax",
@@ -349,6 +352,12 @@ def _pandas_trap_rules(tree: ast.AST, snip) -> list[Finding]:
                 rule_arg = inner.args[0] if inner.args else _kw(inner, "rule")
                 rs = _const(rule_arg)
                 label = _const(_kw(inner, "label"))
+                if isinstance(rs, str) and INTRADAY_RULE.match(rs) and label != "right":
+                    add("resample_start_label", node,
+                        f"resample('{rs}') labels each bin with its START time, but .{fname}() summarises the whole "
+                        "bin; merged back onto shorter candles, the bin's final value is visible from its first candle.",
+                        f"Pass label='right' (and closed='right'), e.g. resample('{rs}', label='right'), or shift the "
+                        "resampled series one bin before merging it back. In freqtrade, use the informative pair helpers.")
                 if isinstance(rs, str) and START_ANCHORED.match(rs) and label != "right":
                     add("resample_start_label", node,
                         f"resample('{rs}') labels each bin with the period START, but .{fname}() summarises the whole "
@@ -520,4 +529,46 @@ def _scaler_rules(tree: ast.AST, snip) -> list[Finding]:
                 "full_sample_scaler", node.lineno, snip(node), "medium",
                 f"{name}() rescales using statistics of the whole series, including future rows.",
                 "Use a trailing window, or fit a scaler on a past training slice only."))
+    return out
+
+
+# ----------------------------------------------------------------------------
+# freqtrade populate_* functions (the "Common mistakes" list in freqtrade's strategy docs)
+# ----------------------------------------------------------------------------
+def _int_const(node: ast.AST | None) -> bool:
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        node = node.operand
+    return isinstance(node, ast.Constant) and isinstance(node.value, int) and not isinstance(node.value, bool)
+
+
+def _freqtrade_rules(tree: ast.AST, snip) -> list[Finding]:
+    """Inside populate_indicators / populate_entry_trend / ... the whole backtest dataframe is passed at once, so an
+    absolute row (iloc[-1]) or a plain merge of a longer timeframe reads candles that are not closed yet."""
+    out: list[Finding] = []
+    for fn in ast.walk(tree):
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) or not fn.name.startswith("populate_"):
+            continue
+        for node in ast.walk(fn):
+            if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute) \
+                    and node.value.attr in ("iloc", "iat"):
+                idx = node.slice
+                first = idx.elts[0] if isinstance(idx, ast.Tuple) and idx.elts else idx
+                if _int_const(first):
+                    out.append(Finding(
+                        "absolute_position", node.lineno, snip(node), "high",
+                        f"`{ast.unparse(node)}` in {fn.name}() reads one absolute row of the whole backtest "
+                        "dataframe (e.g. the last candle) and applies it to every candle.",
+                        "Use a column operation that only looks back (.shift(n) with n >= 0, .rolling(n)); absolute "
+                        "iloc indexing is only safe in callbacks such as custom_stoploss."))
+            if isinstance(node, ast.Call):
+                f = node.func
+                is_merge = (isinstance(f, ast.Attribute) and f.attr == "merge") or \
+                           (isinstance(f, ast.Name) and f.id == "merge")
+                if is_merge:
+                    out.append(Finding(
+                        "plain_merge", node.lineno, snip(node), "medium",
+                        f"A plain merge in {fn.name}(): if it joins a longer timeframe onto shorter candles, each "
+                        "candle sees the longer candle's final values before that candle has closed.",
+                        "Use freqtrade's merge_informative_pair() (or @informative), which shifts the informative "
+                        "candles so only closed ones are used."))
     return out
