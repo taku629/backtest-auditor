@@ -335,6 +335,62 @@ def audit_file(path: Path, data: dict, *, seed: int = 7, n_cuts: int = 6, cost_b
     return res
 
 
+def _notebook_code_cells(path: Path) -> tuple[str, dict]:
+    """All code cells of a notebook joined in order (IPython magics and shell lines blanked), with a line map."""
+    nb = json.loads(path.read_text(encoding="utf-8"))
+    cells = nb.get("cells", [])
+    lines, line_map, n_code = [], {}, 0
+    for ci, cell in enumerate(cells, start=1):
+        if cell.get("cell_type") != "code":
+            continue
+        n_code += 1
+        src = cell.get("source", "")
+        src = "".join(src) if isinstance(src, list) else str(src)
+        for li, text in enumerate(src.splitlines(), start=1):
+            stripped = text.lstrip()
+            lines.append("" if stripped.startswith(("%", "!")) else text)
+            line_map[len(lines)] = (ci, li)
+        lines.append("")
+    return "\n".join(lines) + "\n", {"static": True, "line_map": line_map, "cell_count": len(cells),
+                                      "code_cell_count": n_code}
+
+
+def audit_file_static(path: Path) -> FileResult:
+    """--static-only: AST rules only. The code is parsed, never imported or run, so any Python file works
+    (freqtrade strategies, research scripts, notebooks), whether or not it defines generate_signals."""
+    t0 = time.time()
+    nb: dict = {}
+    try:
+        if path.suffix.lower() == ".ipynb":
+            code, nb = _notebook_code_cells(path)
+        else:
+            code = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        res = FileResult(display_path(path), str(path.resolve()), error=str(e), seconds=time.time() - t0)
+        res.tests = [{"name": "static_scan", "passed": False, "severity": "critical", "blocking": True,
+                      "summary": f"Could not read the file: {e}", "evidence": {}, "lines": [],
+                      "suggested_fix": "Pass a UTF-8 Python file or a Jupyter notebook."}]
+        return res
+    res = FileResult(display_path(path), str(path.resolve()), def_line=def_line_of(code), code=code, notebook=nb)
+    findings = scan_code(code)
+    res.findings = [f.to_dict() for f in findings]
+    worst = min((f.severity for f in findings), key=lambda s: SEVERITY_ORDER.get(s, 9), default="info")
+    rules = sorted({f.rule for f in findings})
+    syntax = any(f.rule == "syntax_error" for f in findings)
+    summary = ("No red flags found by the static rules (the code was not run)." if not findings else
+               f"{len(findings)} finding(s): {', '.join(rules)}. Static rules only; the code was not run.")
+    res.tests = [{"name": "static_scan", "passed": not findings, "severity": worst, "blocking": worst in ("critical", "high"),
+                  "summary": summary, "evidence": {"findings": res.findings, "mode": "static-only"},
+                  "lines": [{"line": f["line"], "rule": f["rule"], "snippet": f["snippet"], "severity": f["severity"],
+                             "message": f["message"], "fix": f["fix"]} for f in res.findings],
+                  "suggested_fix": " ".join(dict.fromkeys(f.fix for f in findings))}]
+    if syntax:
+        res.error = res.findings[0]["message"]
+    _annotate_cells(res)
+    res.seconds = time.time() - t0
+    return res
+
+
 def _equity_dict(eq) -> dict:
     return {"dates": [d.strftime("%Y-%m-%d") for d in eq.index], "values": [round(float(x), 6) for x in eq.to_numpy()]}
 
@@ -454,6 +510,9 @@ def _notebook_text(r: FileResult) -> list[str]:
     if not nb:
         return []
     out = []
+    if nb.get("static"):
+        return [f"  notebook: {nb.get('cell_count')} cells ({nb.get('code_cell_count')} code); "
+                f"all code cells scanned, IPython magics ignored"]
     if r.code:
         out.append(f"  notebook: {nb.get('cell_count')} cells ({nb.get('code_cell_count')} code); "
                    f"generate_signals in cell {nb.get('entry_cell')}; audited "
@@ -745,6 +804,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--sarif-out", default="", help="also write a SARIF 2.1.0 file (for code scanning)")
     ap.add_argument("--annotations", choices=["auto", "always", "never"], default="auto",
                     help="GitHub ::error annotations (auto = when GITHUB_ACTIONS=true)")
+    ap.add_argument("--static-only", action="store_true",
+                    help="run only the static rules: the code is parsed, never executed, so any Python file or "
+                         "notebook works (freqtrade strategies, research scripts) without generate_signals; "
+                         "findings are medium or worse, so combine with --fail-on warning to fail on any finding")
     ap.add_argument("--seed", type=int, default=7, help="seed for perturbation cut dates")
     ap.add_argument("--n-cuts", type=int, default=6)
     ap.add_argument("--cost-bps", type=float, default=10.0)
@@ -768,10 +831,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    if sys.platform == "win32":
+    if sys.platform == "win32" and "--static-only" not in (argv if argv is not None else sys.argv[1:]):
         print(
             "Backtest Auditor needs Linux or macOS (the sandbox uses POSIX process limits). "
-            "On Windows, run it under WSL.",
+            "On Windows, run it under WSL, or use --static-only (no sandbox needed).",
             file=sys.stderr,
         )
         return 2
@@ -782,17 +845,26 @@ def main(argv: list[str] | None = None) -> int:
     if not files:
         print("audit_cli: nothing to audit", file=sys.stderr)
         return 2
-    try:
-        data = load_data(a.data)
-    except Exception as e:  # noqa: BLE001
-        print(f"audit_cli: cannot load data: {e}", file=sys.stderr)
+    if a.static_only and a.fix:
+        print("audit_cli: --fix needs the dynamic audit; drop --static-only to use it", file=sys.stderr)
         return 2
-    close = data["close"]
-    data_desc = (f"{a.data} ({close.shape[1]} tickers, {len(close)} dates, "
-                 f"{close.index[0]:%Y-%m-%d}..{close.index[-1]:%Y-%m-%d})")
+    if a.static_only:
+        data, data_desc = None, "none (static rules only, code not executed)"
+    else:
+        try:
+            data = load_data(a.data)
+        except Exception as e:  # noqa: BLE001
+            print(f"audit_cli: cannot load data: {e}", file=sys.stderr)
+            return 2
+        close = data["close"]
+        data_desc = (f"{a.data} ({close.shape[1]} tickers, {len(close)} dates, "
+                     f"{close.index[0]:%Y-%m-%d}..{close.index[-1]:%Y-%m-%d})")
 
     results = []
     for p in files:
+        if a.static_only:
+            results.append(audit_file_static(p))
+            continue
         r = audit_file(p, data, seed=a.seed, n_cuts=a.n_cuts, cost_bps=a.cost_bps, timeout=a.timeout,
                        pbo=not a.no_pbo, param_grid=parse_param_grid(a.param_grid),
                        strategy_format=a.strategy_format)

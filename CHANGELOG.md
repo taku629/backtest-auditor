@@ -2,7 +2,15 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.3.0] - Unreleased
+## [Unreleased]
+
+### Added
+- `--static-only`: run only the static rules. Files are parsed, never imported or run, so any Python file or
+  notebook works, including freqtrade strategies and scripts without `generate_signals`. No data is loaded, `--fix`
+  is refused, and it also runs on Windows. Notebooks are scanned cell by cell with findings mapped to cells.
+- pre-commit hook `backtest-auditor-static` for the same mode.
+
+## [0.3.0] - 2026-12-22
 
 ### Added
 - Installable package `backtest-leak-auditor` on PyPI, with a `backtest-leak-auditor` command and

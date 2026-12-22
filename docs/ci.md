@@ -220,7 +220,17 @@ repos:
         # args: [--fail-on, critical]
 ```
 
-The hook uses the `python3` on your PATH, which needs `numpy` and `pandas`. Inside this repo you can use
+For files that are not in the `generate_signals` format (freqtrade strategies, research scripts, notebooks),
+use the static-only hook. It parses the files without running them and fails on any finding:
+
+```yaml
+      - id: backtest-auditor-static
+        files: ^user_data/strategies/.*\.py$
+```
+
+In the GitHub Action, the same mode is `extra-args: --static-only` (add `fail-on: warning` to fail on medium findings).
+
+The hooks use the `python3` on your PATH, which needs `numpy` and `pandas`. Inside this repo you can use
 `repo: local` with `entry: python audit_cli.py`, `language: system`.
 
 ## Limits
