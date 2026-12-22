@@ -2,7 +2,7 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-22
 
 ### Added
 - `--static-only`: run only the static rules. Files are parsed, never imported or run, so any Python file or
