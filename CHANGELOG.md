@@ -5,6 +5,11 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 ## [Unreleased]
 
 ### Added
+- `audit/search_aware.py`: search-aware significance test for a strategy whose parameters came from an optimizer.
+  It re-runs the user's search on null copies of the in-sample returns (sign-flip, or period-average for averaged
+  prices), with early stop, a reusable null library and an Optuna helper (Optuna is imported only there).
+  The Deflated Sharpe Ratio counts trials as independent, which does not describe adaptive optimizers such as
+  Optuna TPE. See `docs/search-aware-test.md`.
 - `docs/freqtrade.md`: checking freqtrade strategies with `--static-only`, with pre-commit and GitHub Actions setup and a comparison with `freqtrade lookahead-analysis`.
 
 ## [0.4.0] - 2026-12-22
