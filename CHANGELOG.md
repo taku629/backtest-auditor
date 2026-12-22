@@ -5,6 +5,11 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 ## [Unreleased]
 
 ### Added
+- `audit/search_aware.py`: search-aware significance test for a strategy whose parameters came from an optimizer.
+  It re-runs the user's search on null copies of the in-sample returns (sign-flip, or period-average for averaged
+  prices), with early stop, a reusable null library and an Optuna helper (Optuna is imported only there).
+  The Deflated Sharpe Ratio counts trials as independent, which does not describe adaptive optimizers such as
+  Optuna TPE. See `docs/search-aware-test.md`.
 - Static rules for freqtrade's "common mistakes" list: `absolute_position` (high: `.iloc[-1]` / `.iat[...]` at an
   absolute row inside `populate_*` functions) and `plain_merge` (medium: `.merge()` inside `populate_*`, where
   `merge_informative_pair()` is the safe helper). `resample_start_label` now also covers intraday rules such as

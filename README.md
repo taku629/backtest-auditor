@@ -428,12 +428,20 @@ inside the window). The leaky momentum example scores Sharpe 5.67 there vs 0.78 
 perturbation test flags it at 6/6 cut dates. The free data has no delisted names, so the dataset itself is
 survivor-biased and the audit says so. See `data/real/README.md`.
 
+## Strategies tuned with an optimizer (library)
+
+If you tuned a strategy with Optuna, CMA-ES or another adaptive search, the Deflated Sharpe's trial count does not
+describe that search: in zero-edge simulations DSR > 0.95 happened in 0.2 % of runs with random search and 10.3 %
+with Optuna's default TPE at the same 400 trials. `audit/search_aware.py` re-runs your own search on null copies of
+the in-sample returns and keeps the 5 % level whatever the optimizer is. It is a library function, not part of the
+command. Usage, nulls and costs: [`docs/search-aware-test.md`](https://github.com/taku629/backtest-auditor/blob/main/docs/search-aware-test.md).
+
 ## Repository layout
 
 ```
 src/backtest_leak_auditor/  the installable package (`pip install backtest-leak-auditor`)
   audit_cli.py         CLI entry point `backtest-leak-auditor` (text/markdown/json/SARIF, GitHub annotations)
-  audit/               leak_tests.py (perturbation, survivorship, delay, DSR, report), ast_scan.py, overfitting.py, pbo.py,
+  audit/               leak_tests.py (perturbation, survivorship, delay, DSR, report), ast_scan.py, overfitting.py, pbo.py, search_aware.py,
                        localize.py (dynamic leak line), quickfix.py (deterministic repair), report.py (HTML/MD report),
                        adapters.py (strategy format detection + generate_signals wrapper)
   engine/backtester.py causal daily backtester and metrics
