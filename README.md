@@ -399,6 +399,9 @@ On [freqtrade-strategies](https://github.com/freqtrade/freqtrade-strategies) it 
 `MinMaxScaler` fitted on the whole dataframe) and nothing in the other 64 Python files under `user_data/strategies/`. Full-sample statistics
 are medium findings, so use `--fail-on warning` to fail on them.
 
+A freqtrade guide (what it catches, pre-commit and Actions setup, and how it relates to `freqtrade lookahead-analysis`)
+is in [`docs/freqtrade.md`](https://github.com/taku629/backtest-auditor/blob/main/docs/freqtrade.md).
+
 Static rules see how the code is written, not what it does, so they miss leaks the dynamic audit catches and can
 flag code that is fine: a training label built with `.shift(-n)` is flagged even when the model only trains on
 rows whose label is known. Use the full audit for strategies in the `generate_signals` format.
