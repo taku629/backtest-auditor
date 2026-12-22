@@ -10,6 +10,10 @@ All notable changes to this project are listed here. Versions follow [Semantic V
   prices), with early stop, a reusable null library and an Optuna helper (Optuna is imported only there).
   The Deflated Sharpe Ratio counts trials as independent, which does not describe adaptive optimizers such as
   Optuna TPE. See `docs/search-aware-test.md`.
+- Static rules for freqtrade's "common mistakes" list: `absolute_position` (high: `.iloc[-1]` / `.iat[...]` at an
+  absolute row inside `populate_*` functions) and `plain_merge` (medium: `.merge()` inside `populate_*`, where
+  `merge_informative_pair()` is the safe helper). `resample_start_label` now also covers intraday rules such as
+  `resample('1h')` and `resample('15min')` without `label='right'`. No new findings on freqtrade-strategies.
 - `docs/freqtrade.md`: checking freqtrade strategies with `--static-only`, with pre-commit and GitHub Actions setup and a comparison with `freqtrade lookahead-analysis`.
 
 ## [0.4.0] - 2026-12-22
