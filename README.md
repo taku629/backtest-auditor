@@ -383,6 +383,26 @@ Upload an `.ipynb` in the app or pass it to the CLI: code cells are concatenated
 is extracted with the helpers, constants and imports it uses, and findings point at "cell 10, line 4".
 `examples/leaky_research.ipynb` is a realistic leaky research notebook.
 
+## Static-only mode: any Python file, including freqtrade strategies
+
+`--static-only` runs just the static rules. The file is parsed, never imported or run, so it works on code that has
+no `generate_signals` and imports libraries the sandbox does not allow: freqtrade strategies, research scripts,
+notebooks. It needs no data and also works on Windows.
+
+```bash
+backtest-leak-auditor --static-only --fail-on warning "user_data/strategies/**/*.py"
+backtest-leak-auditor --static-only research.ipynb          # findings point at "cell 6, line 11"
+```
+
+On [freqtrade-strategies](https://github.com/freqtrade/freqtrade-strategies) it flags all four strategies in the
+`user_data/strategies/lookahead_bias/` practice folder (full-sample `.min()` / `.max()` normalisation, and a
+`MinMaxScaler` fitted on the whole dataframe) and nothing in the other 64 Python files under `user_data/strategies/`. Full-sample statistics
+are medium findings, so use `--fail-on warning` to fail on them.
+
+Static rules see how the code is written, not what it does, so they miss leaks the dynamic audit catches and can
+flag code that is fine: a training label built with `.shift(-n)` is flagged even when the model only trains on
+rows whose label is known. Use the full audit for strategies in the `generate_signals` format.
+
 ## Use it in CI
 
 From a checkout without installing, `python audit_cli.py` takes the same arguments.
@@ -396,7 +416,7 @@ backtest-leak-auditor strategy.py --report audit.html        # self-contained HT
 ```
 
 GitHub Action: `uses: taku629/backtest-auditor@main` with `paths:` (annotates the offending lines in PRs, uploads SARIF).
-A pre-commit hook (`backtest-leak-auditor`) is in `.pre-commit-hooks.yaml`. Details: [`docs/ci.md`](https://github.com/taku629/backtest-auditor/blob/main/docs/ci.md).
+Pre-commit hooks (`backtest-auditor` for the full audit, `backtest-auditor-static` for static-only) are in `.pre-commit-hooks.yaml`. Details: [`docs/ci.md`](https://github.com/taku629/backtest-auditor/blob/main/docs/ci.md).
 
 ## Real market data
 
@@ -441,7 +461,7 @@ tests/                 pytest suite
   windows). `start()`, `stop()` and `notify_trade()` are not called. Cerebro setup and vectorbt fees/cash are
   ignored (the auditor applies its own next-bar execution and costs), and the equal-weight conversion of signals is
   a convention, so metrics differ from what the original library reports; the leak tests do not depend on it.
-- Notebooks still need a `generate_signals` cell; the adapters apply to `.py` files and pasted code.
+- Notebooks still need a `generate_signals` cell for the full audit (`--static-only` scans any notebook); the adapters apply to `.py` files and pasted code.
 - A module-level vectorbt script whose first statement directly follows the imports (no blank line) is wrapped
   with a one-line shift; localization and Quick fix are then switched off for it.
 

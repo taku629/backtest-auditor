@@ -21,3 +21,13 @@
   types: [python]
   pass_filenames: true
   require_serial: true
+- id: backtest-auditor-static
+  name: Backtest Auditor static rules (look-ahead patterns, code not run)
+  description: Parses each file without running it and blocks the commit on any look-ahead pattern. Works on any Python file or notebook, e.g. freqtrade strategies.
+  entry: audit_cli.py
+  language: script
+  args: [--static-only, --fail-on, warning, --annotations, never]
+  types_or: [python, jupyter]
+  exclude: \.fixed\.py$
+  pass_filenames: true
+  require_serial: true
