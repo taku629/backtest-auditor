@@ -2,6 +2,11 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- `docs/freqtrade.md`: checking freqtrade strategies with `--static-only`, with pre-commit and GitHub Actions setup and a comparison with `freqtrade lookahead-analysis`.
+
 ## [0.4.0] - 2026-12-22
 
 ### Added
