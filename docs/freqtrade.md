@@ -89,7 +89,7 @@ jobs:
         with:
           paths: "user_data/strategies/**/*.py"
           fail-on: warning
-          extra-args: --static-only
+          static-only: "true"
 ```
 
 ## When it flags code that is fine

@@ -19,6 +19,8 @@ All notable changes to this project are listed here. Versions follow [Semantic V
   notebook works, including freqtrade strategies and scripts without `generate_signals`. No data is loaded, `--fix`
   is refused, and it also runs on Windows. Notebooks are scanned cell by cell with findings mapped to cells.
 - pre-commit hook `backtest-auditor-static` for the same mode.
+- GitHub Action input `static-only: "true"` for the same mode, with a CI job that checks it flags a freqtrade-style
+  strategy without installing freqtrade.
 
 ### Changed
 - A negative `.shift()` / `.pct_change()` / `.diff()` that builds a supervised-learning label (assigned to `y`,
