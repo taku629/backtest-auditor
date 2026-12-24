@@ -403,8 +403,9 @@ A freqtrade guide (what it catches, pre-commit and Actions setup, and how it rel
 is in [`docs/freqtrade.md`](https://github.com/taku629/backtest-auditor/blob/main/docs/freqtrade.md).
 
 Static rules see how the code is written, not what it does, so they miss leaks the dynamic audit catches and can
-flag code that is fine: a training label built with `.shift(-n)` is flagged even when the model only trains on
-rows whose label is known. Use the full audit for strategies in the `generate_signals` format.
+flag code that is fine. A training label built with `.shift(-n)` (assigned to `y`, `target`, `label`, ... or built
+inside a function such as `get_y` or FreqAI's `set_freqai_targets`) is reported as a medium `future_label` hint
+instead of a critical leak: it is fine only if the model trains on rows whose label was already known. Use the full audit for strategies in the `generate_signals` format.
 
 ## Use it in CI
 

@@ -168,3 +168,39 @@ def populate_indicators(dataframe):
 """
     hits = [f for f in scan_code(code) if f.rule == "full_sample_scaler"]
     assert [f.line for f in hits] == [6]
+
+
+LABEL_CASES = [
+    "def get_y(data):\n    y = data.Close.pct_change(48).shift(-48)\n    return y",
+    "y = close.pct_change().shift(-1)",
+    "y_train = ret.shift(-5)",
+    'df["target"] = df.close.shift(-5) / df.close - 1',
+    "X, labels = feats, ret.shift(-1)",
+    "class S:\n    def set_freqai_targets(self, dataframe, metadata, **kw):\n"
+    '        dataframe["&-s_close"] = dataframe["close"].shift(-24).rolling(24).mean() / dataframe["close"] - 1\n'
+    "        return dataframe",
+]
+SIGNAL_CASES = [
+    "fwd = ret.shift(-1)",
+    "mom = (close / close.shift(20) - 1).shift(-1)",
+    "signal = close.shift(-1) > close",
+    'df["entry"] = df.close.shift(-1) > df.close',
+]
+
+
+@pytest.mark.parametrize("code", LABEL_CASES)
+def test_training_label_is_a_medium_hint(code):
+    found = {(f.rule, f.severity) for f in scan_code(code)}
+    assert ("future_label", "medium") in found
+    assert not any(r.startswith("negative_") for r, _ in found)
+
+
+@pytest.mark.parametrize("code", SIGNAL_CASES)
+def test_signals_keep_the_critical_finding(code):
+    found = {(f.rule, f.severity) for f in scan_code(code)}
+    assert ("negative_shift", "critical") in found and not any(r == "future_label" for r, _ in found)
+
+
+def test_future_label_counts_as_lookahead_and_has_fix():
+    f = next(f for f in scan_code("y = ret.shift(-1)") if f.rule == "future_label")
+    assert "future_label" in LOOKAHEAD_RULE_IDS and "walk-forward" in f.fix

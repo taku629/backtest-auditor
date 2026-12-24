@@ -27,6 +27,10 @@ candles that come after it.
 | Resampling to a longer timeframe with the default start label | `dataframe.resample("1h").last()` | `resample_start_label` |
 | A plain merge inside a `populate_*` function | `dataframe.merge(informative, on="date")` | `plain_merge` |
 
+FreqAI targets built in `set_freqai_targets()` (columns starting with `&`) look into the future on purpose. They are
+reported as the medium hint `future_label`, not as a critical `negative_shift`, matching freqtrade's note that these
+targets can be flagged falsely by its own lookahead analysis.
+
 Together these cover the look-ahead items in freqtrade's own
 [common mistakes list](https://www.freqtrade.io/en/stable/strategy-customization/): negative shifts, absolute
 `iloc` positions in `populate_*` functions, whole-column statistics, `.resample('1h')` without `label='right'`, and

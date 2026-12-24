@@ -62,7 +62,7 @@ def test_clean_file_passes(tmp_path, capsys):
 def test_notebook_lines_map_to_cells(tmp_path, capsys):
     nb = {"cells": [{"cell_type": "markdown", "source": ["# notes"]},
                     {"cell_type": "code", "source": ["%matplotlib inline\n", "import pandas as pd"]},
-                    {"cell_type": "code", "source": ["y = df.close.shift(-5)\n"]}],
+                    {"cell_type": "code", "source": ["signal = df.close.shift(-5)\n"]}],
           "metadata": {}, "nbformat": 4, "nbformat_minor": 5}
     p = _write(tmp_path, "research.ipynb", json.dumps(nb))
     assert audit_cli.main([str(p), "--static-only", "--format", "json"]) == 1

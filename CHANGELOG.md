@@ -2,7 +2,7 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.4.0] - not released yet
 
 ### Added
 - `audit/search_aware.py`: search-aware significance test for a strategy whose parameters came from an optimizer.
@@ -15,14 +15,16 @@ All notable changes to this project are listed here. Versions follow [Semantic V
   `merge_informative_pair()` is the safe helper). `resample_start_label` now also covers intraday rules such as
   `resample('1h')` and `resample('15min')` without `label='right'`. No new findings on freqtrade-strategies.
 - `docs/freqtrade.md`: checking freqtrade strategies with `--static-only`, with pre-commit and GitHub Actions setup and a comparison with `freqtrade lookahead-analysis`.
-
-## [0.4.0] - 2026-12-22
-
-### Added
 - `--static-only`: run only the static rules. Files are parsed, never imported or run, so any Python file or
   notebook works, including freqtrade strategies and scripts without `generate_signals`. No data is loaded, `--fix`
   is refused, and it also runs on Windows. Notebooks are scanned cell by cell with findings mapped to cells.
 - pre-commit hook `backtest-auditor-static` for the same mode.
+
+### Changed
+- A negative `.shift()` / `.pct_change()` / `.diff()` that builds a supervised-learning label (assigned to `y`,
+  `target`, `label` and similar names, a column such as `df["target"]` or FreqAI's `&-...`, or inside a function
+  named like `get_y`, `make_labels` or `set_freqai_targets`) is now the medium hint `future_label` instead of a
+  critical `negative_shift`. Shifts used for signals stay critical. (#17)
 
 ## [0.3.0] - 2026-12-22
 

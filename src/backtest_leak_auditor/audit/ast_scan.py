@@ -66,6 +66,40 @@ WINDOW_METHODS = {"rolling", "expanding", "ewm", "groupby", "resample", "cummax"
 FULL_SAMPLE_STATS = {"mean", "std", "var", "median", "min", "max", "quantile", "sum", "skew", "kurt"}
 
 
+LABEL_NAME = re.compile(r"^(y|y_\w+|\w+_y|targets?|labels?|\w+_(targets?|labels?)|(targets?|labels?)_\w+)$",
+                        re.IGNORECASE)
+LABEL_FUNC = re.compile(r"(^get_y$|label|target)", re.IGNORECASE)   # get_y, make_labels, set_freqai_targets, ...
+
+
+def _is_label_target(t: ast.AST) -> bool:
+    """y = ..., target = ..., df["label"] = ..., dataframe["&-s_close"] = ... (FreqAI target columns start with &)."""
+    if isinstance(t, ast.Name):
+        return bool(LABEL_NAME.match(t.id))
+    if isinstance(t, ast.Attribute):
+        return bool(LABEL_NAME.match(t.attr))
+    if isinstance(t, ast.Subscript):
+        key = t.slice
+        if isinstance(key, ast.Constant) and isinstance(key.value, str):
+            return key.value.startswith("&") or bool(LABEL_NAME.match(key.value))
+    if isinstance(t, (ast.Tuple, ast.List)):
+        return any(_is_label_target(e) for e in t.elts)
+    return False
+
+
+def _label_context_calls(tree: ast.AST) -> set[int]:
+    """ids of the calls that build a supervised-learning label: inside a function named like get_y / *label* /
+    *target* (FreqAI's set_freqai_targets), or on the right-hand side of an assignment to a label-like name."""
+    ids: set[int] = set()
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and LABEL_FUNC.search(n.name):
+            ids |= {id(c) for c in ast.walk(n) if isinstance(c, ast.Call)}
+        elif isinstance(n, (ast.Assign, ast.AnnAssign)) and n.value is not None:
+            targets = n.targets if isinstance(n, ast.Assign) else [n.target]
+            if any(_is_label_target(t) for t in targets):
+                ids |= {id(c) for c in ast.walk(n.value) if isinstance(c, ast.Call)}
+    return ids
+
+
 def scan_code(code: str) -> list[Finding]:
     try:
         tree = ast.parse(code)
@@ -79,6 +113,7 @@ def scan_code(code: str) -> list[Finding]:
         return lines[ln - 1].strip() if 0 < ln <= len(lines) else ""
 
     out: list[Finding] = []
+    label_calls = _label_context_calls(tree)
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
             continue
@@ -87,7 +122,16 @@ def scan_code(code: str) -> list[Finding]:
 
         if attr in ("shift", "pct_change", "diff"):
             periods = first if first is not None else _kw(node, "periods")
-            if _neg_const(periods):
+            if _neg_const(periods) and id(node) in label_calls:
+                out.append(Finding(
+                    "future_label", node.lineno, snip(node), "medium",
+                    f".{attr}() with a negative period builds a training label from future rows. That is how "
+                    "supervised targets are made, and it is safe only if the model is fitted on rows whose label "
+                    "was already known at the time (walk-forward). Used as a signal, or with a model fitted on the "
+                    "whole sample, it is a look-ahead leak.",
+                    "Fit only on rows up to t - n before predicting at t (expanding or rolling walk-forward, dropping "
+                    "the last n labelled rows before each fit), and never use this column as a signal itself."))
+            elif _neg_const(periods):
                 out.append(Finding(
                     f"negative_{attr}", node.lineno, snip(node), "critical",
                     f".{attr}() with a negative period pulls FUTURE rows into row t.",
@@ -162,7 +206,7 @@ LOOKAHEAD_RULE_IDS = {"negative_shift", "negative_pct_change", "negative_diff", 
                       "interpolation", "full_sample_statistic", "survivor_universe", "time_axis_rank",
                       "time_axis_demean", "full_sample_imputation", "resample_start_label", "period_transform",
                       "reversed_time_window", "pooled_quantile", "future_bar_index", "full_sample_scaler",
-                      "absolute_position", "plain_merge"}
+                      "absolute_position", "plain_merge", "future_label"}
 
 ROW_AXIS = (0, "index", "rows")
 COL_AXIS = (1, "columns")
