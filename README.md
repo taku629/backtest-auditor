@@ -8,7 +8,7 @@ On PyPI it is `backtest-leak-auditor` (the name `backtest-auditor` belongs to a 
 ## Quick start
 
 ```bash
-pip install backtest-leak-auditor            # before the first PyPI release: pip install "git+https://github.com/taku629/backtest-auditor"
+pip install backtest-leak-auditor
 backtest-leak-auditor my_strategy.py         # exit 1 and the offending lines when the strategy reads the future
 ```
 
@@ -28,6 +28,9 @@ The auditor runs the function in a sandbox on a seeded panel with delisted names
 `--data csv:prices.csv`), then scrambles the future, revives delisted names and delays execution. If any past
 signal changes, the strategy is reading data it could not have had, and the report points at the line.
 vectorbt scripts, backtrader strategies, `strategy(close)` functions and Jupyter notebooks are detected automatically.
+Code in any other shape, such as freqtrade strategies or research scripts, can be checked with `--static-only`, which
+reads the code without running it (see [Static-only mode](#static-only-mode-any-python-file-including-freqtrade-strategies)
+and the [freqtrade guide](https://github.com/taku629/backtest-auditor/blob/main/docs/freqtrade.md)).
 
 ```bash
 backtest-leak-auditor "strategies/**/*.py" --fail-on high        # CI gate
@@ -49,7 +52,7 @@ GitHub Action:
 The [leak catalog](https://github.com/taku629/backtest-auditor/blob/main/docs/leak-catalog.md) shows 24 leak patterns it catches, each with the line it points at and the fix.
 
 Details for the Action and the pre-commit hook are in [`docs/ci.md`](https://github.com/taku629/backtest-auditor/blob/main/docs/ci.md). The sandbox uses POSIX
-process limits, so the command runs on Linux and macOS (on Windows, use WSL).
+process limits, so the command runs on Linux and macOS (on Windows, use WSL, or `--static-only`, which needs no sandbox).
 
 ---
 

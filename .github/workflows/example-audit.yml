@@ -74,3 +74,48 @@ jobs:
           fail-on: warning
           format: markdown
           upload-sarif: "false"
+
+  static-only-freqtrade-shape:
+    name: Static-only mode flags a freqtrade-style strategy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write a freqtrade-style strategy with a full-sample normalisation
+        run: |
+          mkdir -p user_data/strategies
+          cat > user_data/strategies/Leaky.py <<'PY'
+          from freqtrade.strategy import IStrategy
+
+
+          class Leaky(IStrategy):
+              def populate_indicators(self, dataframe, metadata):
+                  rsi = dataframe["rsi"]
+                  dataframe["rsi_n"] = (rsi - rsi.min()) / (rsi.max() - rsi.min())
+                  dataframe["last_close"] = dataframe["close"].iloc[-1]
+                  return dataframe
+          PY
+
+      - name: Backtest Auditor (static-only)
+        id: audit
+        uses: ./
+        continue-on-error: true
+        with:
+          paths: "user_data/strategies/*.py"
+          static-only: "true"
+          fail-on: warning
+          upload-sarif: "false"
+
+      - name: Expect the strategy to be flagged without running freqtrade
+        env:
+          OUTCOME: ${{ steps.audit.outcome }}
+          CODE: ${{ steps.audit.outputs.exit-code }}
+          REPORT: ${{ steps.audit.outputs.report-file }}
+        run: |
+          echo "audit outcome=$OUTCOME exit-code=$CODE"
+          if [ "$OUTCOME" != "failure" ] || [ "$CODE" != "1" ]; then
+            echo "::error::the static-only audit should flag the freqtrade-style strategy (exit code 1); got outcome=$OUTCOME exit-code=$CODE."
+            exit 1
+          fi
+          grep -q absolute_position "$REPORT" && grep -q full_sample_statistic "$REPORT"
+          echo "As expected: both look-ahead patterns were flagged."
