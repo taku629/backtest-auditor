@@ -3,7 +3,7 @@
 # Usage in your repo's .pre-commit-config.yaml:
 #
 #   - repo: https://github.com/taku629/backtest-auditor
-#     rev: main            # pin a tag or commit SHA
+#     rev: v0.4.0          # pin a release tag or commit SHA
 #     hooks:
 #       - id: backtest-auditor
 #         files: ^strategies/.*\.py$     # where your generate_signals(data) files live
