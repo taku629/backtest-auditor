@@ -1,5 +1,7 @@
 # Backtest Auditor
 
+[日本語 (Japanese README)](https://github.com/taku629/backtest-auditor/blob/main/README.ja.md)
+
 **Catch look-ahead bias, survivorship bias and overfitting in trading-strategy code before it costs money.**
 Deterministic tests, no LLM and no API key. Works as a command, a GitHub Action and a pre-commit hook.
 
