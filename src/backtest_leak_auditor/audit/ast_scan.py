@@ -24,6 +24,100 @@ class Finding:
         return self.__dict__.copy()
 
 
+# Single source of truth for static AST rules (rule id -> severity + one-line description).
+# Every Finding emitted by scan_code() looks up its severity here so --list-rules cannot drift.
+STATIC_RULES: dict[str, dict[str, str]] = {
+    "negative_shift": {
+        "severity": "critical",
+        "description": ".shift() with a negative period pulls future rows into row t.",
+    },
+    "negative_pct_change": {
+        "severity": "critical",
+        "description": ".pct_change() with a negative period pulls future rows into row t.",
+    },
+    "negative_diff": {
+        "severity": "critical",
+        "description": ".diff() with a negative period pulls future rows into row t.",
+    },
+    "future_bar_index": {
+        "severity": "critical",
+        "description": "Backtrader positive line index (e.g. self.data.close[1], .get(ago=1)) reads future bars.",
+    },
+    "syntax_error": {
+        "severity": "critical",
+        "description": "File could not be parsed as valid Python.",
+    },
+    "centered_window": {
+        "severity": "high",
+        "description": "rolling(center=True) averages over future observations.",
+    },
+    "backward_fill": {
+        "severity": "high",
+        "description": ".bfill() / .backfill() / method='bfill'|'nearest' copies future values backwards in time.",
+    },
+    "survivor_universe": {
+        "severity": "high",
+        "description": "dropna(axis=1) keeps only tickers with a complete history (survivorship bias).",
+    },
+    "absolute_position": {
+        "severity": "high",
+        "description": "Absolute .iloc/.iat row index inside a freqtrade populate_* function reads a fixed candle.",
+    },
+    "interpolation": {
+        "severity": "medium",
+        "description": ".interpolate() uses future valid values to fill gaps.",
+    },
+    "full_sample_statistic": {
+        "severity": "medium",
+        "description": "Unwindowed .mean()/.std()/.min()/.max()/... over the time axis uses the whole sample.",
+    },
+    "time_axis_rank": {
+        "severity": "medium",
+        "description": "DataFrame.rank() without axis=1 ranks down the time axis against future values.",
+    },
+    "time_axis_demean": {
+        "severity": "medium",
+        "description": "X - X.mean() or X.sub(X.mean(), axis=1) normalises rows with a full-sample column statistic.",
+    },
+    "full_sample_imputation": {
+        "severity": "medium",
+        "description": "fillna(X.mean()/median()) imputes gaps with a statistic of the whole sample.",
+    },
+    "resample_start_label": {
+        "severity": "medium",
+        "description": "Start-labelled resample (e.g. 'MS', '1h') carries end-of-bin values onto the bin start.",
+    },
+    "period_transform": {
+        "severity": "medium",
+        "description": "groupby(<period>).transform(...) broadcasts full-period aggregates onto earlier rows.",
+    },
+    "reversed_time_window": {
+        "severity": "medium",
+        "description": "Order-sensitive window or shift on a newest-first (reversed) time index reads the future.",
+    },
+    "pooled_quantile": {
+        "severity": "medium",
+        "description": "pd.qcut() / .quantile() / .median() on a stacked panel pools breakpoints across all dates.",
+    },
+    "full_sample_scaler": {
+        "severity": "medium",
+        "description": "scikit-learn scaler fitted on an unsliced series learns statistics from future rows.",
+    },
+    "plain_merge": {
+        "severity": "medium",
+        "description": "Plain .merge() inside a freqtrade populate_* function may leak unclosed higher-timeframe candles.",
+    },
+    "future_label": {
+        "severity": "medium",
+        "description": "Negative shift/pct_change/diff building a supervised label (safe only with walk-forward fitting).",
+    },
+}
+
+
+def _finding(rule: str, line: int, snippet: str, message: str, fix: str) -> Finding:
+    return Finding(rule, line, snippet, STATIC_RULES[rule]["severity"], message, fix)
+
+
 def _neg_const(node: ast.AST | None) -> bool:
     if node is None:
         return False
@@ -104,8 +198,8 @@ def scan_code(code: str) -> list[Finding]:
     try:
         tree = ast.parse(code)
     except SyntaxError as e:
-        return [Finding("syntax_error", e.lineno or 0, str(e.text or "").strip(), "critical",
-                        f"Code does not parse: {e.msg}", "Return valid Python.")]
+        return [_finding("syntax_error", e.lineno or 0, str(e.text or "").strip(),
+                         f"Code does not parse: {e.msg}", "Return valid Python.")]
     lines = code.splitlines()
 
     def snip(n: ast.AST) -> str:
@@ -123,8 +217,8 @@ def scan_code(code: str) -> list[Finding]:
         if attr in ("shift", "pct_change", "diff"):
             periods = first if first is not None else _kw(node, "periods")
             if _neg_const(periods) and id(node) in label_calls:
-                out.append(Finding(
-                    "future_label", node.lineno, snip(node), "medium",
+                out.append(_finding(
+                    "future_label", node.lineno, snip(node),
                     f".{attr}() with a negative period builds a training label from future rows. That is how "
                     "supervised targets are made, and it is safe only if the model is fitted on rows whose label "
                     "was already known at the time (walk-forward). Used as a signal, or with a model fitted on the "
@@ -132,32 +226,32 @@ def scan_code(code: str) -> list[Finding]:
                     "Fit only on rows up to t - n before predicting at t (expanding or rolling walk-forward, dropping "
                     "the last n labelled rows before each fit), and never use this column as a signal itself."))
             elif _neg_const(periods):
-                out.append(Finding(
-                    f"negative_{attr}", node.lineno, snip(node), "critical",
+                out.append(_finding(
+                    f"negative_{attr}", node.lineno, snip(node),
                     f".{attr}() with a negative period pulls FUTURE rows into row t.",
                     f"Use a non-negative period (e.g. .{attr}(1)); the engine already trades at t+1."))
 
         if attr == "rolling" and _is_true(_kw(node, "center")):
-            out.append(Finding(
-                "centered_window", node.lineno, snip(node), "high",
+            out.append(_finding(
+                "centered_window", node.lineno, snip(node),
                 "rolling(center=True) averages over future observations.",
                 "Use a trailing window: rolling(n) without center=True."))
 
         if attr in ("bfill", "backfill"):
-            out.append(Finding(
-                "backward_fill", node.lineno, snip(node), "high",
+            out.append(_finding(
+                "backward_fill", node.lineno, snip(node),
                 f".{attr}() copies future values backwards in time.",
                 "Use .ffill() (or leave NaN) so row t only sees data up to t."))
         if attr in ("fillna", "reindex", "interpolate"):
             m = _kw(node, "method")
             if isinstance(m, ast.Constant) and str(m.value) in ("bfill", "backfill", "nearest"):
-                out.append(Finding(
-                    "backward_fill", node.lineno, snip(node), "high",
+                out.append(_finding(
+                    "backward_fill", node.lineno, snip(node),
                     f"{attr}(method='{m.value}') fills from the future.",
                     "Use method='ffill' or no filling."))
             if attr == "interpolate":
-                out.append(Finding(
-                    "interpolation", node.lineno, snip(node), "medium",
+                out.append(_finding(
+                    "interpolation", node.lineno, snip(node),
                     "interpolate() uses the next valid value to fill gaps.",
                     "Use ffill() instead of interpolation."))
 
@@ -166,8 +260,8 @@ def scan_code(code: str) -> list[Finding]:
             if axis is None and first is not None:
                 axis = first
             if isinstance(axis, ast.Constant) and axis.value in (1, "columns"):
-                out.append(Finding(
-                    "survivor_universe", node.lineno, snip(node), "high",
+                out.append(_finding(
+                    "survivor_universe", node.lineno, snip(node),
                     "dropna(axis=1) keeps only tickers with a complete history, i.e. names that "
                     "survive to the end of the sample (survivorship bias).",
                     "Build a point-in-time universe: eligible = close.notna() on each date."))
@@ -178,8 +272,8 @@ def scan_code(code: str) -> list[Finding]:
             chain = _chain_names(node.func.value)
             windowed = any(c in WINDOW_METHODS for c in chain)
             if not cross_sectional and not windowed and node.args == [] and attr != "sum":
-                out.append(Finding(
-                    "full_sample_statistic", node.lineno, snip(node), "medium",
+                out.append(_finding(
+                    "full_sample_statistic", node.lineno, snip(node),
                     f".{attr}() over the time axis uses the whole sample, including the future.",
                     f"Use a trailing estimate (.rolling(n).{attr}() or .expanding().{attr}()) "
                     f"or a cross-sectional one (axis=1)."))
@@ -202,11 +296,7 @@ def scan_code(code: str) -> list[Finding]:
 # pandas default-axis / labelling traps (all "medium": hints for the Auditor, never blocking on their own)
 # ----------------------------------------------------------------------------
 # Rule ids that can explain a future_perturbation failure (for pointing at source lines).
-LOOKAHEAD_RULE_IDS = {"negative_shift", "negative_pct_change", "negative_diff", "centered_window", "backward_fill",
-                      "interpolation", "full_sample_statistic", "survivor_universe", "time_axis_rank",
-                      "time_axis_demean", "full_sample_imputation", "resample_start_label", "period_transform",
-                      "reversed_time_window", "pooled_quantile", "future_bar_index", "full_sample_scaler",
-                      "absolute_position", "plain_merge", "future_label"}
+LOOKAHEAD_RULE_IDS = {r for r in STATIC_RULES if r != "syntax_error"}
 
 ROW_AXIS = (0, "index", "rows")
 COL_AXIS = (1, "columns")
@@ -327,7 +417,7 @@ def _pandas_trap_rules(tree: ast.AST, snip) -> list[Finding]:
             stacked_names.add(name)
 
     def add(rule, node, message, fix):
-        out.append(Finding(rule, node.lineno, snip(node), "medium", message, fix))
+        out.append(_finding(rule, node.lineno, snip(node), message, fix))
 
     for node in ast.walk(tree):
         # X - X.mean(), (X - X.mean()) / X.std()
@@ -506,8 +596,8 @@ def future_bar_rules(tree: ast.Module, snip) -> list[Finding]:
                     k = _pos_int(node.args[0] if node.args else _kw(node, "ago"))
                     what = f".{node.func.attr}({k})"
             if k > 0:
-                out.append(Finding(
-                    "future_bar_index", node.lineno, snip(node), "critical",
+                out.append(_finding(
+                    "future_bar_index", node.lineno, snip(node),
                     f"backtrader line index {what} reads {k} bar(s) AHEAD ([0] is the current bar, [-1] the "
                     f"previous one); with preloaded data backtrader returns the future value.",
                     "Use [0] (current bar) or negative indices ([-1], [-2]) only."))
@@ -561,16 +651,16 @@ def _scaler_rules(tree: ast.AST, snip) -> list[Finding]:
             is_scaler = (isinstance(recv, ast.Name) and recv.id in scalers) or \
                 (isinstance(recv, ast.Call) and _callee_name(recv) in SCALER_CLASSES)
             if is_scaler and first is not None and not _sliced(first):
-                out.append(Finding(
-                    "full_sample_scaler", node.lineno, snip(node), "medium",
+                out.append(_finding(
+                    "full_sample_scaler", node.lineno, snip(node),
                     f"A scikit-learn scaler .{name}() on the whole series learns its min/max/mean from "
                     f"future rows too.",
                     "Scale with a trailing window (e.g. (x - x.rolling(n).min()) / "
                     "(x.rolling(n).max() - x.rolling(n).min())), or fit only on a past training slice."))
         elif name in SCALE_FUNCS and first is not None and not _sliced(first) \
                 and (isinstance(node.func, ast.Name) or _module_is_preprocessing(node.func.value)):
-            out.append(Finding(
-                "full_sample_scaler", node.lineno, snip(node), "medium",
+            out.append(_finding(
+                "full_sample_scaler", node.lineno, snip(node),
                 f"{name}() rescales using statistics of the whole series, including future rows.",
                 "Use a trailing window, or fit a scaler on a past training slice only."))
     return out
@@ -598,8 +688,8 @@ def _freqtrade_rules(tree: ast.AST, snip) -> list[Finding]:
                 idx = node.slice
                 first = idx.elts[0] if isinstance(idx, ast.Tuple) and idx.elts else idx
                 if _int_const(first):
-                    out.append(Finding(
-                        "absolute_position", node.lineno, snip(node), "high",
+                    out.append(_finding(
+                        "absolute_position", node.lineno, snip(node),
                         f"`{ast.unparse(node)}` in {fn.name}() reads one absolute row of the whole backtest "
                         "dataframe (e.g. the last candle) and applies it to every candle.",
                         "Use a column operation that only looks back (.shift(n) with n >= 0, .rolling(n)); absolute "
@@ -609,8 +699,8 @@ def _freqtrade_rules(tree: ast.AST, snip) -> list[Finding]:
                 is_merge = (isinstance(f, ast.Attribute) and f.attr == "merge") or \
                            (isinstance(f, ast.Name) and f.id == "merge")
                 if is_merge:
-                    out.append(Finding(
-                        "plain_merge", node.lineno, snip(node), "medium",
+                    out.append(_finding(
+                        "plain_merge", node.lineno, snip(node),
                         f"A plain merge in {fn.name}(): if it joins a longer timeframe onto shorter candles, each "
                         "candle sees the longer candle's final values before that candle has closed.",
                         "Use freqtrade's merge_informative_pair() (or @informative), which shifts the informative "

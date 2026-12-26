@@ -38,7 +38,7 @@ import warnings  # noqa: E402
 warnings.filterwarnings("ignore", category=FutureWarning)
 
 from backtest_leak_auditor import __version__  # noqa: E402
-from backtest_leak_auditor.audit.ast_scan import scan_code  # noqa: E402
+from backtest_leak_auditor.audit.ast_scan import STATIC_RULES, scan_code  # noqa: E402
 from backtest_leak_auditor.audit.leak_tests import SEVERITY_ORDER, run_audit  # noqa: E402
 from backtest_leak_auditor.sandbox.runner import SandboxError, SandboxExecutor, check_policy  # noqa: E402
 from backtest_leak_auditor.notebook import extract_strategy  # noqa: E402
@@ -784,6 +784,26 @@ def github_annotations(results: list[FileResult]) -> list[str]:
     return out
 
 
+def render_rules(fmt: str = "text") -> str:
+    """Format the static AST rule catalog for --list-rules."""
+    if fmt == "json":
+        payload = {
+            "tool": TOOL_NAME,
+            "version": TOOL_VERSION,
+            "rules": [{"id": rid, "severity": meta["severity"], "description": meta["description"]}
+                      for rid, meta in STATIC_RULES.items()],
+        }
+        return json.dumps(payload, indent=2) + "\n"
+    if fmt == "markdown":
+        out = ["| Rule | Severity | Description |", "|---|---|---|"]
+        for rid, meta in STATIC_RULES.items():
+            out.append(f"| `{rid}` | {meta['severity']} | {_md_escape(meta['description'])} |")
+        return "\n".join(out) + "\n"
+    width = max(len(rid) for rid in STATIC_RULES)
+    return "\n".join(f"{rid:<{width}}  {meta['severity']:<8}  {meta['description']}"
+                     for rid, meta in STATIC_RULES.items()) + "\n"
+
+
 # ----------------------------------------------------------------------------
 # Main
 # ----------------------------------------------------------------------------
@@ -791,7 +811,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="backtest-leak-auditor", description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--version", action="version", version=f"%(prog)s {TOOL_VERSION}")
-    ap.add_argument("paths", nargs="+", help="strategy .py / .ipynb files or globs (quoted globs are expanded, "
+    ap.add_argument("--list-rules", action="store_true",
+                    help="print every static AST rule id, severity and one-line description, then exit 0 "
+                         "(supports --format json and --format markdown)")
+    ap.add_argument("paths", nargs="*", help="strategy .py / .ipynb files or globs (quoted globs are expanded, "
                                              "** allowed)")
     ap.add_argument("--data", default="synthetic", help="'synthetic' (default, seeded panel) or 'csv:PATH'")
     ap.add_argument("--format", choices=list(RENDERERS), default="text", help="report format")
@@ -831,14 +854,26 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    if sys.platform == "win32" and "--static-only" not in (argv if argv is not None else sys.argv[1:]):
+    raw_argv = argv if argv is not None else sys.argv[1:]
+    if sys.platform == "win32" and not any(flag in raw_argv for flag in ("--static-only", "--list-rules")):
         print(
             "Backtest Auditor needs Linux or macOS (the sandbox uses POSIX process limits). "
             "On Windows, run it under WSL, or use --static-only (no sandbox needed).",
             file=sys.stderr,
         )
         return 2
-    a = build_parser().parse_args(argv)
+    ap = build_parser()
+    a = ap.parse_args(argv)
+    if a.list_rules:
+        out = render_rules(a.format)
+        if a.out:
+            Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+            Path(a.out).write_text(out, encoding="utf-8")
+        else:
+            sys.stdout.write(out)
+        return 0
+    if not a.paths:
+        ap.error("the following arguments are required: paths")
     files, missing = expand_paths(a.paths)
     for m in missing:
         print(f"audit_cli: no such file or no match: {m}", file=sys.stderr)

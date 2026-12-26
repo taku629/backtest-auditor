@@ -2,7 +2,7 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.4.0] - not released yet
+## [0.4.0] - 2026-12-26
 
 ### Added
 - `audit/search_aware.py`: search-aware significance test for a strategy whose parameters came from an optimizer.
@@ -18,6 +18,8 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 - `--static-only`: run only the static rules. Files are parsed, never imported or run, so any Python file or
   notebook works, including freqtrade strategies and scripts without `generate_signals`. No data is loaded, `--fix`
   is refused, and it also runs on Windows. Notebooks are scanned cell by cell with findings mapped to cells.
+- `--list-rules`: print every static AST rule id, severity and one-line description (supports `--format json` and
+  `--format markdown`) and exit 0 without requiring paths. (#16)
 - pre-commit hook `backtest-auditor-static` for the same mode.
 - GitHub Action input `static-only: "true"` for the same mode, with a CI job that checks it flags a freqtrade-style
   strategy without installing freqtrade.
@@ -27,6 +29,8 @@ All notable changes to this project are listed here. Versions follow [Semantic V
   `target`, `label` and similar names, a column such as `df["target"]` or FreqAI's `&-...`, or inside a function
   named like `get_y`, `make_labels` or `set_freqai_targets`) is now the medium hint `future_label` instead of a
   critical `negative_shift`. Shifts used for signals stay critical. (#17)
+- Pinned the GitHub Action (`@v0.4.0`) and pre-commit (`rev: v0.4.0`) examples in `README.md`, `docs/ci.md`,
+  `docs/freqtrade.md` and `.pre-commit-hooks.yaml` to a release tag instead of `main`. (#6)
 
 ## [0.3.0] - 2026-12-22
 

@@ -279,3 +279,37 @@ def test_windows_exits_with_clear_message(monkeypatch, capsys):
     err = capsys.readouterr().err
     assert "WSL" in err
     assert "POSIX" in err
+
+
+def test_list_rules_text_and_json(capsys):
+    from backtest_leak_auditor.audit.ast_scan import STATIC_RULES
+
+    assert audit_cli.main(["--list-rules"]) == 0
+    out = capsys.readouterr().out
+    for rid, meta in STATIC_RULES.items():
+        assert rid in out and meta["severity"] in out
+
+    assert audit_cli.main(["--list-rules", "--format", "json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["tool"] == audit_cli.TOOL_NAME
+    assert payload["version"] == audit_cli.TOOL_VERSION
+    assert {r["id"] for r in payload["rules"]} == set(STATIC_RULES)
+    for entry in payload["rules"]:
+        assert entry["severity"] == STATIC_RULES[entry["id"]]["severity"]
+        assert entry["description"] == STATIC_RULES[entry["id"]]["description"]
+
+    assert audit_cli.main(["--list-rules", "--format", "markdown"]) == 0
+    md = capsys.readouterr().out
+    assert "| Rule | Severity | Description |" in md
+    assert "`negative_shift`" in md
+
+
+def test_list_rules_works_on_windows_and_missing_paths_errors(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert audit_cli.main(["--list-rules"]) == 0
+    assert "negative_shift" in capsys.readouterr().out
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    with pytest.raises(SystemExit) as exc:
+        audit_cli.main([])
+    assert exc.value.code == 2

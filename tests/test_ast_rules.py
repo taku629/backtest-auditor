@@ -204,3 +204,36 @@ def test_signals_keep_the_critical_finding(code):
 def test_future_label_counts_as_lookahead_and_has_fix():
     f = next(f for f in scan_code("y = ret.shift(-1)") if f.rule == "future_label")
     assert "future_label" in LOOKAHEAD_RULE_IDS and "walk-forward" in f.fix
+
+
+def test_static_rules_catalog_matches_scan_code():
+    """Every rule id emitted by scan_code() must appear in STATIC_RULES with matching severity, and vice versa."""
+    from backtest_leak_auditor.audit.ast_scan import STATIC_RULES
+
+    samples = [
+        "x = close.shift(-1)",
+        "x = close.pct_change(-1)",
+        "x = close.diff(-1)",
+        "import backtrader as bt\nclass S(bt.Strategy):\n    def next(self):\n        x = self.data.close[1]\n",
+        "def broken(:\n",
+        "x = close.rolling(10, center=True).mean()",
+        "x = close.bfill()",
+        "x = close.dropna(axis=1)",
+        "class S:\n    def populate_indicators(self, df, meta):\n        x = df.iloc[-1]\n        y = df.merge(other)\n",
+        "x = close.interpolate()",
+        "x = close.mean()",
+        "from sklearn.preprocessing import StandardScaler\nx = StandardScaler().fit_transform(df)",
+        "y = close.shift(-1)",
+        *[pos for _, pos, _ in CASES],
+    ]
+    emitted: dict[str, set[str]] = {}
+    for code in samples:
+        for f in scan_code(code):
+            emitted.setdefault(f.rule, set()).add(f.severity)
+
+    assert set(emitted) == set(STATIC_RULES)
+    for rid, meta in STATIC_RULES.items():
+        assert meta["severity"] in ("critical", "high", "medium")
+        assert meta["description"].strip()
+        assert emitted[rid] == {meta["severity"]}
+    assert LOOKAHEAD_RULE_IDS == set(STATIC_RULES) - {"syntax_error"}

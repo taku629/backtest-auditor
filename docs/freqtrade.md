@@ -64,7 +64,7 @@ A practical setup: the static check on every commit, `lookahead-analysis` before
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/taku629/backtest-auditor
-    rev: main                      # pin a release tag or SHA
+    rev: v0.4.0                    # pin a release tag or SHA
     hooks:
       - id: backtest-auditor-static
         files: ^user_data/strategies/.*\.py$
@@ -85,7 +85,7 @@ jobs:
       security-events: write       # lets the action annotate lines in PRs
     steps:
       - uses: actions/checkout@v4
-      - uses: taku629/backtest-auditor@main   # pin a release tag or SHA
+      - uses: taku629/backtest-auditor@v0.4.0   # pin a release tag or SHA
         with:
           paths: "user_data/strategies/**/*.py"
           fail-on: warning
