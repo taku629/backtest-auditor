@@ -4,6 +4,9 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 
 ## [Unreleased]
 
+### Fixed
+- The static `interpolation` rule no longer flags explicit forward-fill methods or interpolation confined to reporting and trailing-window lambdas. (#62)
+
 ## [0.7.0] - 2026-12-31
 
 ### Added

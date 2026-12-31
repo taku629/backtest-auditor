@@ -12,7 +12,7 @@
 | `two_sided_filter` | high | Two-sided / zero-phase filter (filtfilt, savgol_filter, hpfilter, bkfilter, seasonal_decompose) reads future rows. |
 | `survivor_universe` | high | dropna(axis=1) keeps only tickers with a complete history (survivorship bias). |
 | `absolute_position` | high | Absolute .iloc/.iat row index inside a freqtrade populate_* function reads a fixed candle. |
-| `interpolation` | medium | .interpolate() uses future valid values to fill gaps. |
+| `interpolation` | medium | .interpolate() uses future valid values to fill gaps unless explicitly forward-filling; reporting and trailing-window lambdas are excluded. |
 | `full_sample_statistic` | medium | Unwindowed .mean()/.std()/.min()/.max()/... over the time axis uses the whole sample. |
 | `time_axis_rank` | medium | DataFrame.rank() without axis=1 ranks down the time axis against future values. |
 | `time_axis_demean` | medium | X - X.mean() or X.sub(X.mean(), axis=1) normalises rows with a full-sample column statistic. |

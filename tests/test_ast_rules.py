@@ -469,3 +469,32 @@ def test_two_sided_filters_are_high(code):
 ])
 def test_causal_filters_and_trailing_window_lambdas_not_flagged(code):
     assert "two_sided_filter" not in rules(code)
+
+
+@pytest.mark.parametrize("code", [
+    "signal = close.interpolate()",
+    "signal = close.interpolate(method='linear')",
+    "signal = close.interpolate(method='time')",
+    "signal = close.interpolate(method='spline', order=3)",
+    "signal = close.interpolate(method=method)",
+    "signal = close.interpolate(limit_direction='forward')",
+    "signal = df.groupby('ticker')['close'].apply(lambda s: s.interpolate())",
+])
+def test_future_dependent_interpolation_still_flagged(code):
+    assert "interpolation" in rules(code)
+
+
+@pytest.mark.parametrize("code", [
+    "signal = close.interpolate(method='pad')",
+    "signal = close.interpolate(method='ffill')",
+    "print(close.interpolate())",
+    "plt.plot(close.interpolate(method='nearest'))",
+    "signal = close.rolling(20).apply(lambda w: w.interpolate().iloc[-1])",
+    "signal = close.expanding(20).apply(lambda w: w.interpolate().iloc[-1])",
+])
+def test_causal_or_reporting_interpolation_not_flagged(code):
+    assert not {"interpolation", "backward_fill"} & rules(code)
+
+
+def test_interpolation_nearest_remains_backward_fill():
+    assert {"interpolation", "backward_fill"} <= rules("signal = close.interpolate(method='nearest')")
