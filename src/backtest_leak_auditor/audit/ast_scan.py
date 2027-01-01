@@ -117,6 +117,10 @@ STATIC_RULES: dict[str, dict[str, str]] = {
         "severity": "medium",
         "description": "scikit-learn scaler or imputer fitted on an unsliced series learns statistics from future rows.",
     },
+    "full_sample_zscore": {
+        "severity": "medium",
+        "description": "scipy.stats.zscore() standardises every row with the mean and std of the whole sample.",
+    },
     "plain_merge": {
         "severity": "medium",
         "description": "Plain .merge() inside a freqtrade populate_* function may leak unclosed higher-timeframe candles.",
@@ -428,6 +432,7 @@ def scan_code(code: str) -> list[Finding]:
     out += _scaler_rules(tree, snip)
     out += _split_rules(tree, snip)
     out += _filter_rules(tree, parents, snip)
+    out += _zscore_rules(tree, parents, snip)
     out += _freqtrade_rules(tree, snip)
     out += future_bar_rules(tree, snip)
     # The generic full_sample_statistic finding is kept next to the more specific rules on purpose:
@@ -982,6 +987,50 @@ def _filter_rules(tree: ast.AST, parents: dict[int, ast.AST], snip) -> list[Find
                 "two_sided_filter", node.lineno, snip(node),
                 "seasonal_decompose() uses a two-sided centred moving average by default, reading future observations.",
                 "Pass two_sided=False so seasonal_decompose() uses a trailing moving average."))
+    return out
+
+
+# ----------------------------------------------------------------------------
+# scipy.stats.zscore over the whole sample
+# ----------------------------------------------------------------------------
+def _scipy_zscore_names(tree: ast.AST) -> set[str]:
+    """Dotted names that mean scipy.stats.zscore in this module, e.g. {"zscore"} or {"st.zscore"}."""
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                if a.name == "scipy.stats" and a.asname:
+                    names.add(f"{a.asname}.zscore")
+                elif a.name.split(".")[0] == "scipy" and not a.asname:
+                    names.add("scipy.stats.zscore")
+                elif a.name == "scipy":
+                    names.add(f"{a.asname}.stats.zscore")
+        elif isinstance(node, ast.ImportFrom) and not node.level:
+            for a in node.names:
+                if node.module == "scipy.stats" and a.name == "zscore":
+                    names.add(a.asname or a.name)
+                elif node.module == "scipy" and a.name == "stats":
+                    names.add(f"{a.asname or a.name}.zscore")
+    return names
+
+
+def _zscore_rules(tree: ast.AST, parents: dict[int, ast.AST], snip) -> list[Finding]:
+    """zscore(x) is (x - x.mean()) / x.std() with the mean and std of all rows, later ones included."""
+    names = _scipy_zscore_names(tree)
+    out: list[Finding] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or ast.unparse(node.func) not in names:
+            continue
+        axis = node.args[1] if len(node.args) > 1 else _kw(node, "axis")
+        # axis=None pools all rows and columns; any other axis than 0 may be cross-sectional
+        over_time = axis is None or (isinstance(axis, ast.Constant) and axis.value in (0, None))
+        if over_time and not _in_report_or_window(node, parents):
+            out.append(_finding(
+                "full_sample_zscore", node.lineno, snip(node),
+                "scipy.stats.zscore() standardises every row with the mean and std of the whole sample, "
+                "including the future.",
+                "Use a trailing z-score, e.g. (x - x.rolling(n).mean()) / x.rolling(n).std(), or a "
+                "cross-sectional one (axis=1)."))
     return out
 
 

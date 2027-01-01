@@ -266,6 +266,7 @@ def test_static_rules_catalog_matches_scan_code():
         "x = close.bfill()",
         "x = pd.merge_asof(prices, earnings, on='date', direction='forward')",
         "from scipy.signal import filtfilt\nx = filtfilt(b, a, close)",
+        "from scipy.stats import zscore\nx = zscore(close)",
         "x = close.dropna(axis=1)",
         "class S:\n    def populate_indicators(self, df, meta):\n        x = df.iloc[-1]\n        y = df.merge(other)\n",
         "x = close.interpolate()",
@@ -520,3 +521,30 @@ def test_interpolation_can_use_future_values(code):
 ])
 def test_interpolation_skips_forward_fills_reports_and_trailing_windows(code):
     assert not rules(code) & {"interpolation", "backward_fill"}
+
+
+@pytest.mark.parametrize("code", [
+    "from scipy.stats import zscore\nz = zscore(close)",
+    "from scipy.stats import zscore as zs\nz = zs(close, axis=0)",
+    "from scipy.stats import zscore\nz = zscore(close, axis=None)",
+    "from scipy import stats\nz = stats.zscore(close, nan_policy='omit')",
+    "import scipy.stats as st\nz = st.zscore(momentum)",
+    "import scipy.stats\nz = scipy.stats.zscore(close, 0)",
+    "import scipy as sp\nz = sp.stats.zscore(close)",
+])
+def test_scipy_zscore_over_the_whole_sample_flagged(code):
+    f = next(f for f in scan_code(code) if f.rule == "full_sample_zscore")
+    assert f.severity == "medium" and f.line == 2 and "rolling" in f.fix
+    assert "full_sample_zscore" in LOOKAHEAD_RULE_IDS
+
+
+@pytest.mark.parametrize("code", [
+    "from scipy.stats import zscore\nz = zscore(close, axis=1)",
+    "from scipy.stats import zscore\nz = zscore(close, 1)",
+    "from scipy.stats import zscore\nz = close.rolling(20).apply(lambda w: zscore(w)[-1])",
+    "from scipy.stats import zscore\nprint(zscore(close))",
+    "def zscore(x):\n    return (x - x.rolling(20).mean()) / x.rolling(20).std()\nz = zscore(close)",
+    "from mylib import stats\nz = stats.zscore(close)",
+])
+def test_cross_sectional_windowed_or_other_zscore_not_flagged(code):
+    assert "full_sample_zscore" not in rules(code)

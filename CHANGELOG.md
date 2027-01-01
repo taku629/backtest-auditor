@@ -5,6 +5,8 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 ## [Unreleased]
 
 ### Added
+- Static rule `full_sample_zscore` (medium): flags `scipy.stats.zscore(x)`, which standardises every row with the mean
+  and std of the whole sample. `axis=1`, reporting and trailing-window forms are not flagged. (#54)
 - `full_sample_scaler` now detects scikit-learn `SimpleImputer`, `KNNImputer`, and `IterativeImputer` fitted on unsliced data, while skipping explicitly sliced training windows. (#61, #66, thanks @Sidd-1507)
 - backtrader stand-in: `bt.indicators.ATR` (`AverageTrueRange`), Wilder-smoothed true range seeded
   with the mean of the first `period` true ranges (default 14). (#63, #67, thanks @0xDemigod)

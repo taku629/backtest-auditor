@@ -22,6 +22,7 @@
 | `reversed_time_window` | medium | Order-sensitive window or shift on a newest-first (reversed) time index reads the future. |
 | `pooled_quantile` | medium | pd.qcut() / .quantile() / .median() on a stacked panel pools breakpoints across all dates. |
 | `full_sample_scaler` | medium | scikit-learn scaler or imputer fitted on an unsliced series learns statistics from future rows. |
+| `full_sample_zscore` | medium | scipy.stats.zscore() standardises every row with the mean and std of the whole sample. |
 | `plain_merge` | medium | Plain .merge() inside a freqtrade populate_* function may leak unclosed higher-timeframe candles. |
 | `future_label` | medium | Negative shift/pct_change/diff building a supervised label (safe only with walk-forward fitting). |
 | `cheat_on_close` | medium | Cheat-on-close fills (backtrader set_coc(True) / BackBroker(coc=True), backtesting.py Backtest(trade_on_close=True)) fill at the close that produced the signal. |
