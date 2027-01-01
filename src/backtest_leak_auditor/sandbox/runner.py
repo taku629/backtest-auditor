@@ -31,7 +31,10 @@ import numpy as np
 import pandas as pd
 
 CHILD = Path(__file__).with_name("_child.py")
-ALLOWED_IMPORTS = {"numpy", "pandas", "math", "datetime", "vectorbt", "backtrader", "bta_adapter"}
+ALLOWED_IMPORTS = {
+    "numpy", "pandas", "math", "datetime",
+    "vectorbt", "backtrader", "backtrader.indicators", "backtrader.feeds", "bta_adapter",
+}
 BLOCKED_NAMES = {"open", "exec", "eval", "compile", "__import__", "globals", "locals", "vars", "getattr",
                  "setattr", "delattr", "input", "breakpoint", "exit", "quit", "help", "memoryview"}
 BLOCKED_ATTRS = {
@@ -68,11 +71,18 @@ def check_policy(code: str) -> list[str]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for a in node.names:
-                if a.name.split(".")[0] not in ALLOWED_IMPORTS:
+                if a.name not in ALLOWED_IMPORTS:
                     v.append(f"line {node.lineno}: import '{a.name}' not allowed")
         elif isinstance(node, ast.ImportFrom):
-            if node.level or (node.module or "").split(".")[0] not in ALLOWED_IMPORTS:
+            if node.level or (node.module or "") not in ALLOWED_IMPORTS:
                 v.append(f"line {node.lineno}: from-import '{node.module}' not allowed")
+            for a in node.names:
+                if a.name == "*":
+                    v.append(f"line {node.lineno}: wildcard from-import from '{node.module}' not allowed")
+                elif a.name.startswith("_"):
+                    v.append(f"line {node.lineno}: private/dunder from-import '{a.name}' not allowed")
+                elif a.name in BLOCKED_NAMES or a.name in BLOCKED_ATTRS:
+                    v.append(f"line {node.lineno}: from-import '{a.name}' not allowed (I/O or escape hatch)")
         elif isinstance(node, ast.Attribute):
             if node.attr.startswith("_"):
                 v.append(f"line {node.lineno}: private/dunder attribute '.{node.attr}' not allowed")

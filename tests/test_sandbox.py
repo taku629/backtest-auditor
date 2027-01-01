@@ -72,3 +72,84 @@ def test_runtime_error_reports_line(tiny):
 def test_series_output_rejected(tiny):
     r = run_strategy("def generate_signals(data):\n    return data['close'].iloc[:, 0]", [tiny], timeout=20)
     assert not r.ok and "DataFrame" in r.error
+
+
+@pytest.mark.parametrize("code,needle", [
+    ("from pandas import read_csv as rc\ndef generate_signals(data):\n    return data['close']", "read_csv"),
+    ("from pandas.compat import os as p_os\ndef generate_signals(data):\n    return data['close']", "pandas.compat"),
+    ("from pandas import eval as pe\ndef generate_signals(data):\n    return data['close']", "eval"),
+    ("from numpy.ctypeslib import ctypes as ct\ndef generate_signals(data):\n    return data['close']", "numpy.ctypeslib"),
+    ("from pandas import *\ndef generate_signals(data):\n    return data['close']", "wildcard"),
+    ("import pandas.io.common\ndef generate_signals(data):\n    return data['close']", "pandas.io.common"),
+])
+def test_policy_blocks_from_import_and_submodule_escapes(code, needle):
+    v = check_policy(code)
+    assert v and any(needle in x for x in v), v
+
+
+@pytest.mark.parametrize("code,needle", [
+    ("from pandas import read_csv as rc\ndef generate_signals(data):\n    return data['close']", "ImportError"),
+    ("from pandas.compat import os as p_os\ndef generate_signals(data):\n    return data['close']", "ImportError"),
+    ("from pandas import eval as pe\ndef generate_signals(data):\n    return data['close']", "ImportError"),
+    ("from numpy.ctypeslib import ctypes as ct\ndef generate_signals(data):\n    return data['close']", "ImportError"),
+    ("from pandas import *\ndef generate_signals(data):\n    return data['close']", "ImportError"),
+    ("import pandas as pd\ndef generate_signals(data):\n    pd.io.common.os.listdir('/')\n    return data['close']", "PermissionError"),
+    ("import pandas as pd\ndef generate_signals(data):\n    pd.read_csv('/etc/passwd')\n    return data['close']", "PermissionError"),
+])
+def test_runtime_blocks_from_import_and_escape_hatches(tiny, code, needle):
+    r = run_strategy(code, [tiny], timeout=20, enforce_policy=False)
+    assert not r.ok and needle in r.error, r.error
+
+
+def test_trace_child_blocks_from_import_and_escape_hatches(tiny):
+    import json
+    import pickle
+    import subprocess
+    import sys
+    import tempfile
+    from pathlib import Path
+    from backtest_leak_auditor.sandbox.runner import _site_dirs
+    from backtest_leak_auditor.sandbox.tracer import TraceError, run_trace
+    import backtest_leak_auditor.sandbox._trace_child as trace_child_mod
+
+    trace_child = str(Path(trace_child_mod.__file__).resolve())
+    cut_iso = str(tiny["close"].index[-1].date())
+    for code, needle in [
+        ("from pandas import read_csv as rc\ndef generate_signals(data):\n    return data['close']", "ImportError"),
+        ("from pandas.compat import os as p_os\ndef generate_signals(data):\n    return data['close']", "ImportError"),
+        ("import pandas as pd\ndef generate_signals(data):\n    pd.io.common.os.listdir('/')\n    return data['close']", "PermissionError"),
+    ]:
+        with pytest.raises(TraceError, match="Sandbox policy violation"):
+            run_trace(code, code, tiny, [tiny], [len(tiny['close']) - 1], timeout=20)
+        payload = pickle.dumps({
+            "code": code,
+            "func_name": "generate_signals",
+            "base": tiny,
+            "perts": [tiny],
+            "cut_dates": [cut_iso],
+            "cut_positions": [len(tiny["close"]) - 1],
+            "cpu_seconds": 20,
+            "mem_mb": 0,
+            "budget_mb": 64,
+        }, protocol=pickle.HIGHEST_PROTOCOL)
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = subprocess.run(
+                [sys.executable, "-I", trace_child, *_site_dirs()],
+                input=payload,
+                capture_output=True,
+                timeout=20,
+                cwd=tmp,
+                env={"PATH": "/usr/bin:/bin", "HOME": tmp, "LANG": "C.UTF-8"},
+            )
+        res = json.loads(proc.stdout.decode())
+        assert not res["ok"] and needle in res["error"], (code, res)
+
+
+def test_policy_allows_backtrader_stub_submodules():
+    code = (
+        "import backtrader as bt\n"
+        "from backtrader.indicators import SMA\n"
+        "def generate_signals(data):\n"
+        "    return data['close'] * 0\n"
+    )
+    assert check_policy(code) == []
